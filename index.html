@@ -3,617 +3,503 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gestão de Manutenção por Placa & Nº de Ticket</title>
-  <!-- Tailwind CSS CDN -->
+  <title>Controle de Temperatura - Thermo King x Termômetro</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- SheetJS Completo para leitura de XLS, XLSX e CSV -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <style>
-    .highlight-search {
-      animation: pulseHighlight 1.5s infinite;
-      border-color: #3b82f6 !important;
-      box-shadow: 0 0 15px rgba(59, 130, 246, 0.6);
-    }
-    @keyframes pulseHighlight {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.03); }
-    }
-  </style>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
 
   <!-- CABEÇALHO -->
-  <header class="bg-slate-800 border-b border-slate-700 px-6 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-30 shadow-md">
-    <div class="flex items-center space-x-3">
-      <i data-lucide="wrench" class="w-7 h-7 text-blue-400"></i>
-      <div>
-        <h1 class="text-xl font-bold text-white leading-tight">Gestão de Manutenção por Placa & Nº de Ticket</h1>
-        <p class="text-xs text-slate-400">Controle por Placa, Ticket, Agendamento e Edição</p>
+  <header class="bg-slate-900 border-b border-slate-800 px-4 sm:px-6 py-4 sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-cyan-500/15 border border-cyan-500/30 p-2.5 rounded-xl text-cyan-400">
+          <i data-lucide="thermometer-snowflake" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-white leading-tight">Medição de Temperatura • Thermo King</h1>
+          <p class="text-xs text-slate-400">Registro comparativo: Painel Thermo King vs. Termômetro</p>
+        </div>
       </div>
-    </div>
 
-    <!-- BOTÕES E AÇÕES COMPACTOS E VISÍVEIS -->
-    <div class="flex items-center space-x-2 flex-wrap">
-      <!-- BUSCA -->
-      <div class="relative w-48 sm:w-60">
-        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
-        <input id="searchInput" type="text" placeholder="Buscar Placa ou Ticket..." 
-               class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-blue-500">
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative w-44 sm:w-56">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input id="campoBusca" type="text" placeholder="Buscar placa, doca..."
+                 class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <select id="filtroRegime" onchange="renderizar()"
+                class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+          <option value="todos">Todos os regimes</option>
+          <option value="Congelado">Congelado</option>
+          <option value="Resfriado">Resfriado</option>
+          <option value="Seco / Ambiente">Seco / Ambiente</option>
+        </select>
+
+        <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition" title="Baixar planilha Excel">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Exportar Excel</span>
+        </button>
+
+        <button onclick="limparTudo()" class="bg-red-950/60 hover:bg-red-900/70 text-red-300 border border-red-800/50 p-2 rounded-lg transition" title="Apagar todos os registros">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
       </div>
-      
-      <!-- BOTÃO BAIXAR MODELO -->
-      <button onclick="baixarModeloExcel()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium px-3 py-2 rounded-lg flex items-center space-x-1.5 transition" title="Baixar modelo de planilha">
-        <i data-lucide="download" class="w-4 h-4"></i>
-        <span class="hidden lg:inline">Modelo</span>
-      </button>
-
-      <!-- BOTÃO IMPORTAR -->
-      <label class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg flex items-center space-x-1.5 transition cursor-pointer" title="Importar arquivo XLS, XLSX ou CSV">
-        <i data-lucide="file-up" class="w-4 h-4"></i>
-        <span class="hidden lg:inline">Importar</span>
-        <input type="file" id="inputImportarExcel" accept=".xlsx, .xls, .csv" onchange="importarPlanilha(event)" class="hidden">
-      </label>
-
-      <!-- BOTÃO EXPORTAR -->
-      <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg flex items-center space-x-1.5 transition" title="Exportar dados">
-        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-        <span class="hidden lg:inline">Exportar</span>
-      </button>
-
-      <!-- BOTÃO NOVO -->
-      <button onclick="abrirModalNovoServico()" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-2 rounded-lg flex items-center space-x-1.5 transition">
-        <i data-lucide="plus-circle" class="w-4 h-4"></i>
-        <span>Novo</span>
-      </button>
-      
-      <!-- BOTÃO LIMPAR -->
-      <button onclick="limparTudo()" class="bg-red-900/40 hover:bg-red-800/60 text-red-300 border border-red-700/50 p-2 rounded-lg transition" title="Limpar Tudo">
-        <i data-lucide="trash-2" class="w-4 h-4"></i>
-      </button>
     </div>
   </header>
 
-  <!-- COLUNAS KANBAN -->
-  <main class="flex-1 p-6 grid grid-cols-1 md:grid-cols-3 gap-6 overflow-y-auto">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
 
-    <!-- COLUNA 1: AGUARDANDO -->
-    <section class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 flex flex-col shadow">
-      <div class="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
-        <div class="flex items-center space-x-2">
-          <span class="w-3 h-3 rounded-full bg-amber-500"></span>
-          <h2 class="text-base font-bold text-slate-200">Aguardando / Agendado</h2>
-        </div>
-        <span id="countAguardando" class="bg-slate-700 text-slate-300 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+    <!-- CARDS DE RESUMO -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Medições Registradas</span>
+        <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
       </div>
-      <div id="listaAguardando" class="flex-1 space-y-3"></div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Dentro do Padrão</span>
+        <p id="statOk" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Fora / Divergente</span>
+        <p id="statAlerta" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Última Placa Medida</span>
+        <p id="statUltimaPlaca" class="text-xl font-bold font-mono text-cyan-400 mt-1">--</p>
+      </div>
     </section>
 
-    <!-- COLUNA 2: EM MANUTENÇÃO -->
-    <section class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 flex flex-col shadow">
-      <div class="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
-        <div class="flex items-center space-x-2">
-          <span class="w-3 h-3 rounded-full bg-blue-500"></span>
-          <h2 class="text-base font-bold text-slate-200">Em Manutenção / Instalação</h2>
-        </div>
-        <span id="countAndamento" class="bg-slate-700 text-slate-300 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
-      </div>
-      <div id="listaAndamento" class="flex-1 space-y-3"></div>
-    </section>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-    <!-- COLUNA 3: CONCLUÍDO -->
-    <section class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 flex flex-col shadow">
-      <div class="flex items-center justify-between mb-4 border-b border-slate-700 pb-2">
-        <div class="flex items-center space-x-2">
-          <span class="w-3 h-3 rounded-full bg-green-500"></span>
-          <h2 class="text-base font-bold text-slate-200">Concluído / Liberado</h2>
+      <!-- FORMULÁRIO DE MEDIÇÃO -->
+      <section class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-5 h-fit space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 id="tituloForm" class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i>
+            Nova Medição
+          </h2>
+          <button id="btnCancelarEdicao" onclick="cancelarEdicao()" class="hidden text-xs text-slate-400 hover:text-white underline">
+            Cancelar edição
+          </button>
         </div>
-        <span id="countConcluido" class="bg-slate-700 text-slate-300 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
-      </div>
-      <div id="listaConcluido" class="flex-1 space-y-3"></div>
-    </section>
 
+        <form id="formMedicao" onsubmit="salvarMedicao(event)" class="space-y-3.5">
+          <input type="hidden" id="editId">
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Placa do Veículo *</label>
+              <input id="inputPlaca" type="text" required placeholder="ABC-1D23"
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono font-bold uppercase focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Doca / Local</label>
+              <input id="inputLocal" type="text" placeholder="Ex: Doca 02 / Pátio"
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Regime da Carga</label>
+              <select id="inputRegime" onchange="atualizarPrevias()"
+                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+                <option value="Congelado">Congelado (≤ -12°C)</option>
+                <option value="Resfriado">Resfriado (0°C a 7°C)</option>
+                <option value="Seco / Ambiente">Seco / Ambiente</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Momento</label>
+              <select id="inputMomento"
+                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+                <option value="Início Carregamento">Início Carregamento</option>
+                <option value="Fim Carregamento">Fim Carregamento</option>
+                <option value="Chegada / Descarga">Chegada / Descarga</option>
+                <option value="Conferência Pátio">Conferência Pátio</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- LEITURAS DE TEMPERATURA -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-3">
+            <span class="block text-[11px] uppercase text-cyan-400 font-bold tracking-wide">Leituras (°C)</span>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 font-medium mb-1">Painel Thermo King *</label>
+                <input id="inputTempTK" type="number" step="0.1" required placeholder="-18.0"
+                       oninput="atualizarPrevias()"
+                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base text-cyan-300 font-mono font-bold focus:outline-none focus:border-cyan-500">
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-slate-400 font-medium mb-1">Termômetro Manual *</label>
+                <input id="inputTempTermometro" type="number" step="0.1" required placeholder="-16.5"
+                       oninput="atualizarPrevias()"
+                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base text-amber-300 font-mono font-bold focus:outline-none focus:border-cyan-500">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label class="block text-[11px] text-slate-400 font-medium mb-1">Set Point (Alvo °C)</label>
+                <input id="inputSetPoint" type="number" step="0.1" placeholder="-18.0"
+                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-cyan-500">
+              </div>
+              <div class="flex flex-col justify-end">
+                <div id="previewDiferenca" class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-400 text-center">
+                  Diferença: --
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Data e Hora *</label>
+              <input id="inputDataHora" type="datetime-local" required
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Conferente</label>
+              <input id="inputConferente" type="text" placeholder="Seu nome"
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Observações</label>
+            <textarea id="inputObs" rows="2" placeholder="Ex: Baú pré-resfriado, porta aberta, degelo ativo..."
+                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"></textarea>
+          </div>
+
+          <button type="submit" id="btnSalvar"
+                  class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm py-2.5 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-cyan-950/50">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Registrar Medição</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- HISTÓRICO DE MEDIÇÕES -->
+      <section class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-4 h-4 text-cyan-400"></i>
+            Histórico de Medições
+          </h2>
+          <span id="contadorLista" class="text-xs text-slate-400">0 registros</span>
+        </div>
+
+        <div id="listaMedicoes" class="space-y-3"></div>
+      </section>
+
+    </div>
   </main>
 
-  <!-- MODAL DE CADASTRO / EDIÇÃO -->
-  <div id="modalServico" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center hidden z-50 p-4">
-    <div class="bg-slate-800 border border-slate-700 w-full max-w-lg rounded-xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
-        <h3 id="modalTitulo" class="text-lg font-bold text-white flex items-center gap-2">
-          <i data-lucide="car" class="w-5 h-5 text-blue-400"></i> Novo Registro de Manutenção
-        </h3>
-        <button onclick="fecharModalNovoServico()" class="text-slate-400 hover:text-white">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <form id="formServico" onsubmit="salvarServico(event)" class="space-y-4">
-        <input type="hidden" id="editId">
-        
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Placa do Veículo</label>
-            <input type="text" id="inputPlaca" required placeholder="Ex: ABC-1234" 
-                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 font-mono font-bold uppercase">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Nº do Ticket</label>
-            <input type="text" id="inputTicket" required placeholder="Ex: TCK-8842" 
-                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 font-mono font-bold">
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Data Agendamento</label>
-            <input type="date" id="inputDataAgendamento" 
-                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Horário</label>
-            <input type="time" id="inputHoraAgendamento" 
-                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500">
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-400 mb-2">Check-list de Serviços:</label>
-          <div class="grid grid-cols-2 gap-2 bg-slate-900 p-3 rounded-lg border border-slate-700 text-xs">
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input type="checkbox" value="Instalação de Rastreador" class="chk-item rounded text-blue-600 focus:ring-0">
-              <span>Instalação Rastreador</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input type="checkbox" value="Instalação de Alarme" class="chk-item rounded text-blue-600 focus:ring-0">
-              <span>Instalação Alarme</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input type="checkbox" value="Revisão Elétrica" class="chk-item rounded text-blue-600 focus:ring-0">
-              <span>Revisão Elétrica</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input type="checkbox" value="Regeneração DPF / NOx" class="chk-item rounded text-blue-600 focus:ring-0">
-              <span>Regeneração DPF / NOx</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input type="checkbox" value="Troca de Óleo" class="chk-item rounded text-blue-600 focus:ring-0">
-              <span>Troca de Óleo</span>
-            </label>
-            <label class="flex items-center space-x-2 cursor-pointer">
-              <input type="checkbox" value="Manutenção de Freios" class="chk-item rounded text-blue-600 focus:ring-0">
-              <span>Manutenção de Freios</span>
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Outro serviço específico</label>
-          <input type="text" id="inputOutroItem" placeholder="Ex: Reparar trava elétrica" 
-                 class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500">
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Observações</label>
-          <textarea id="inputObs" rows="2" placeholder="Observações..." 
-                    class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500"></textarea>
-        </div>
-
-        <div class="flex items-center justify-end space-x-3 pt-2">
-          <button type="button" onclick="fecharModalNovoServico()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm rounded-lg font-medium transition">
-            Cancelar
-          </button>
-          <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg font-medium transition">
-            Salvar Registro
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <script>
-    let manutencoes = [];
-    try {
-      const saved = localStorage.getItem('manutencoes_ticket_v4');
-      manutencoes = saved ? JSON.parse(saved) : [];
-    } catch (e) {
-      manutencoes = [];
-    }
+    const STORAGE_KEY = 'medicoes_thermoking_v1';
+    let medicoes = [];
 
-    if (!manutencoes || manutencoes.length === 0) {
-      manutencoes = [
-        {
-          id: '1',
-          placa: 'ABC-1234',
-          ticket: 'TCK-1029',
-          status: 'aguardando',
-          dataCadastro: '29/10/2026',
-          dataAgendamento: '2026-10-30',
-          horaAgendamento: '08:30',
-          obs: 'Exemplo inicial de veículo',
-          itens: [
-            { nome: 'Instalação de Rastreador', feito: false },
-            { nome: 'Instalação de Alarme', feito: false }
-          ]
-        }
-      ];
+    try {
+      medicoes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch {
+      medicoes = [];
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      renderizarPainel();
-      if (typeof lucide !== 'undefined') {
-        lucide.createIcons();
-      }
-
-      document.getElementById('searchInput').addEventListener('input', (e) => {
-        filtrarEHighlight(e.target.value.toLowerCase().trim());
-      });
+      definirDataHoraAgora();
+      renderizar();
+      document.getElementById('campoBusca').addEventListener('input', renderizar);
+      if (window.lucide) lucide.createIcons();
     });
 
-    function salvarDados() {
-      localStorage.setItem('manutencoes_ticket_v4', JSON.stringify(manutencoes));
+    function definirDataHoraAgora() {
+      const agora = new Date();
+      agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
+      document.getElementById('inputDataHora').value = agora.toISOString().slice(0, 16);
     }
 
-    function renderizarPainel() {
-      const elAguardando = document.getElementById('listaAguardando');
-      const elAndamento = document.getElementById('listaAndamento');
-      const elConcluido = document.getElementById('listaConcluido');
+    function salvarStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(medicoes));
+    }
 
-      const arrAguardando = manutencoes.filter(m => m.status === 'aguardando');
-      const arrAndamento = manutencoes.filter(m => m.status === 'andamento');
-      const arrConcluido = manutencoes.filter(m => m.status === 'concluido');
+    function avaliarStatus(item) {
+      const diff = Math.abs(item.tempTK - item.tempTermometro);
+      let foraFaixa = false;
 
-      document.getElementById('countAguardando').innerText = arrAguardando.length;
-      document.getElementById('countAndamento').innerText = arrAndamento.length;
-      document.getElementById('countConcluido').innerText = arrConcluido.length;
+      if (item.regime === 'Congelado' && (item.tempTermometro > -12 || item.tempTK > -12)) {
+        foraFaixa = true;
+      } else if (item.regime === 'Resfriado' && (item.tempTermometro < 0 || item.tempTermometro > 7)) {
+        foraFaixa = true;
+      }
 
-      elAguardando.innerHTML = arrAguardando.map(m => criarCardHtml(m)).join('') || semRegistrosHtml();
-      elAndamento.innerHTML = arrAndamento.map(m => criarCardHtml(m)).join('') || semRegistrosHtml();
-      elConcluido.innerHTML = arrConcluido.map(m => criarCardHtml(m)).join('') || semRegistrosHtml();
+      if (foraFaixa) {
+        return { tipo: 'alerta', texto: 'Fora da faixa', cor: 'bg-rose-500/15 text-rose-300 border-rose-500/30' };
+      }
+      if (diff > 3) {
+        return { tipo: 'atencao', texto: `Divergência ${diff.toFixed(1)}°C`, cor: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+      }
+      return { tipo: 'ok', texto: 'Conforme', cor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
+    }
 
-      if (typeof lucide !== 'undefined') {
-        lucide.createIcons();
+    function atualizarPrevias() {
+      const tk = parseFloat(document.getElementById('inputTempTK').value);
+      const term = parseFloat(document.getElementById('inputTempTermometro').value);
+      const el = document.getElementById('previewDiferenca');
+
+      if (!Number.isNaN(tk) && !Number.isNaN(term)) {
+        const diff = Math.abs(tk - term).toFixed(1);
+        const alerta = parseFloat(diff) > 3;
+        el.textContent = `Diferença: ${diff} °C`;
+        el.className = `border rounded-lg px-3 py-1.5 text-xs font-semibold text-center ${
+          alerta
+            ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+        }`;
+      } else {
+        el.textContent = 'Diferença: --';
+        el.className = 'bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-400 text-center';
       }
     }
 
-    function semRegistrosHtml() {
-      return `<div class="text-center text-slate-500 text-xs py-8 border border-dashed border-slate-700/60 rounded-lg">Nenhum veículo nesta etapa</div>`;
-    }
-
-    function formatarDataBR(dataIso) {
-      if (!dataIso) return null;
-      const partes = dataIso.split('-');
-      if (partes.length === 3) return `${partes[2]}/${partes[1]}/${partes[0]}`;
-      return dataIso;
-    }
-
-    function criarCardHtml(m) {
-      const concluidos = m.itens.filter(i => i.feito).length;
-      const total = m.itens.length;
-      const pct = total > 0 ? Math.round((concluidos / total) * 100) : 0;
-      const dataAgendadaBR = formatarDataBR(m.dataAgendamento);
-
-      const checklistHtml = m.itens.map((item, idx) => `
-        <label class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0 cursor-pointer">
-          <span class="${item.feito ? 'line-through text-slate-500' : 'text-slate-200'} font-medium">
-            ${item.nome}
-          </span>
-          <input type="checkbox" ${item.feito ? 'checked' : ''} 
-                 onchange="alternarItemChecklist('${m.id}', ${idx})" 
-                 class="rounded text-blue-500 focus:ring-0">
-        </label>
-      `).join('');
-
-      return `
-        <div data-busca="${m.placa.toLowerCase()} ${m.ticket.toLowerCase()}" class="card-manutencao bg-slate-900 border border-slate-700 rounded-lg p-3.5 shadow-md space-y-3 transition">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded font-mono font-bold text-xs uppercase tracking-wider">${m.placa}</span>
-              <div class="mt-1.5 flex items-center gap-1.5 text-xs text-amber-300 font-mono font-semibold">
-                <i data-lucide="ticket" class="w-3.5 h-3.5 text-amber-400"></i>
-                Ticket: ${m.ticket}
-              </div>
-            </div>
-            <div class="flex items-center space-x-1">
-              <button onclick="abrirModalEditar('${m.id}')" title="Editar Registro" class="text-slate-400 hover:text-blue-400 p-1">
-                <i data-lucide="edit-3" class="w-4 h-4"></i>
-              </button>
-              <button onclick="removerRegistro('${m.id}')" title="Excluir Registro" class="text-slate-500 hover:text-red-400 p-1">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-
-          ${dataAgendadaBR ? `
-            <div class="bg-amber-500/10 border border-amber-500/30 rounded p-1.5 flex items-center justify-between text-amber-300 text-xs font-semibold">
-              <span class="flex items-center gap-1">
-                <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400"></i>
-                Agendado: ${dataAgendadaBR}
-              </span>
-              ${m.horaAgendamento ? `<span class="bg-amber-500/20 px-1.5 py-0.5 rounded text-[10px]"><i data-lucide="clock" class="w-3 h-3 inline"></i> ${m.horaAgendamento}</span>` : ''}
-            </div>
-          ` : ''}
-
-          <div class="space-y-1">
-            <div class="flex justify-between text-[10px] text-slate-400 font-semibold">
-              <span>Progresso</span>
-              <span>${concluidos}/${total} (${pct}%)</span>
-            </div>
-            <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-              <div class="bg-blue-500 h-1.5 rounded-full transition-all" style="width: ${pct}%"></div>
-            </div>
-          </div>
-
-          <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 space-y-1">
-            <span class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Check-list:</span>
-            ${checklistHtml || '<span class="text-slate-500 text-xs">Nenhum item.</span>'}
-          </div>
-
-          ${m.obs ? `<p class="text-[11px] text-slate-400 italic bg-slate-950/30 p-1.5 rounded">Obs: ${m.obs}</p>` : ''}
-
-          <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800">
-            <span>Cadastrado: ${m.dataCadastro}</span>
-            <select onchange="alterarStatus('${m.id}', this.value)" class="bg-slate-800 border border-slate-700 text-slate-200 text-[10px] rounded px-1.5 py-1 focus:outline-none focus:border-blue-500 font-medium">
-              <option value="aguardando" ${m.status === 'aguardando' ? 'selected' : ''}>Aguardando</option>
-              <option value="andamento" ${m.status === 'andamento' ? 'selected' : ''}>Em Manutenção</option>
-              <option value="concluido" ${m.status === 'concluido' ? 'selected' : ''}>Concluído</option>
-            </select>
-          </div>
-        </div>
-      `;
-    }
-
-    function alternarItemChecklist(idVeiculo, indexItem) {
-      manutencoes = manutencoes.map(m => {
-        if (m.id === idVeiculo) {
-          const novosItens = [...m.itens];
-          novosItens[indexItem].feito = !novosItens[indexItem].feito;
-          return { ...m, itens: novosItens };
-        }
-        return m;
-      });
-      salvarDados();
-      renderizarPainel();
-    }
-
-    function alterarStatus(id, novoStatus) {
-      manutencoes = manutencoes.map(m => m.id === id ? { ...m, status: novoStatus } : m);
-      salvarDados();
-      renderizarPainel();
-    }
-
-    function abrirModalNovoServico() {
-      document.getElementById('editId').value = '';
-      document.getElementById('modalTitulo').innerText = 'Novo Registro de Manutenção';
-      document.getElementById('formServico').reset();
-      document.querySelectorAll('.chk-item').forEach(chk => chk.checked = false);
-      document.getElementById('modalServico').classList.remove('hidden');
-    }
-
-    function abrirModalEditar(id) {
-      const reg = manutencoes.find(m => m.id === id);
-      if (!reg) return;
-
-      document.getElementById('editId').value = reg.id;
-      document.getElementById('modalTitulo').innerText = `Editar Veículo (${reg.placa})`;
-      document.getElementById('inputPlaca').value = reg.placa || '';
-      document.getElementById('inputTicket').value = reg.ticket || '';
-      document.getElementById('inputDataAgendamento').value = reg.dataAgendamento || '';
-      document.getElementById('inputHoraAgendamento').value = reg.horaAgendamento || '';
-      document.getElementById('inputObs').value = reg.obs || '';
-
-      document.querySelectorAll('.chk-item').forEach(chk => {
-        const existe = reg.itens.some(i => i.nome === chk.value);
-        chk.checked = existe;
-      });
-
-      document.getElementById('modalServico').classList.remove('hidden');
-    }
-
-    function fecharModalNovoServico() {
-      document.getElementById('modalServico').classList.add('hidden');
-      document.getElementById('formServico').reset();
-    }
-
-    function salvarServico(e) {
+    function salvarMedicao(e) {
       e.preventDefault();
+
       const editId = document.getElementById('editId').value;
       const placa = document.getElementById('inputPlaca').value.toUpperCase().trim();
-      const ticket = document.getElementById('inputTicket').value.toUpperCase().trim();
-      const dataAgendamento = document.getElementById('inputDataAgendamento').value;
-      const horaAgendamento = document.getElementById('inputHoraAgendamento').value;
-      const obs = document.getElementById('inputObs').value;
-      const outroItem = document.getElementById('inputOutroItem').value.trim();
+      const local = document.getElementById('inputLocal').value.trim();
+      const regime = document.getElementById('inputRegime').value;
+      const momento = document.getElementById('inputMomento').value;
+      const tempTK = parseFloat(document.getElementById('inputTempTK').value);
+      const tempTermometro = parseFloat(document.getElementById('inputTempTermometro').value);
+      const setPointRaw = document.getElementById('inputSetPoint').value;
+      const setPoint = setPointRaw !== '' ? parseFloat(setPointRaw) : null;
+      const dataHora = document.getElementById('inputDataHora').value;
+      const conferente = document.getElementById('inputConferente').value.trim();
+      const obs = document.getElementById('inputObs').value.trim();
 
-      const itensSelecionados = [];
-      document.querySelectorAll('.chk-item:checked').forEach(chk => {
-        itensSelecionados.push({ nome: chk.value, feito: false });
-      });
+      if (!placa || Number.isNaN(tempTK) || Number.isNaN(tempTermometro) || !dataHora) return;
 
-      if (outroItem) {
-        itensSelecionados.push({ nome: outroItem, feito: false });
-      }
-
-      if (itensSelecionados.length === 0) {
-        itensSelecionados.push({ nome: 'Manutenção Geral', feito: false });
-      }
-
-      if (editId) {
-        manutencoes = manutencoes.map(m => {
-          if (m.id === editId) {
-            const itensAtualizados = itensSelecionados.map(novo => {
-              const antigo = m.itens.find(i => i.nome === novo.nome);
-              return antigo ? { ...antigo } : novo;
-            });
-            return {
-              ...m,
-              placa,
-              ticket,
-              dataAgendamento,
-              horaAgendamento,
-              obs,
-              itens: itensAtualizados
-            };
-          }
-          return m;
-        });
-      } else {
-        const novo = {
-          id: Date.now().toString(),
-          placa,
-          ticket,
-          dataAgendamento,
-          horaAgendamento,
-          obs,
-          itens: itensSelecionados,
-          status: 'aguardando',
-          dataCadastro: new Date().toLocaleDateString('pt-BR')
-        };
-        manutencoes.unshift(novo);
-      }
-
-      salvarDados();
-      renderizarPainel();
-      fecharModalNovoServico();
-    }
-
-    function importarPlanilha(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[firstSheetName];
-          const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-
-          if (jsonRows.length === 0) {
-            alert('A planilha está vazia!');
-            return;
-          }
-
-          let importadosCount = 0;
-
-          jsonRows.forEach((row, index) => {
-            const chavePlaca = Object.keys(row).find(k => k.toLowerCase().includes('placa'));
-            if (!chavePlaca) return;
-
-            const placa = (row[chavePlaca] || '').toString().toUpperCase().trim();
-            if (!placa) return;
-
-            const chaveTicket = Object.keys(row).find(k => k.toLowerCase().includes('ticket') || k.toLowerCase().includes('chamado') || k.toLowerCase().includes('pedido'));
-            const chaveData = Object.keys(row).find(k => k.toLowerCase().includes('data') || k.toLowerCase().includes('agendamento'));
-            const chaveHora = Object.keys(row).find(k => k.toLowerCase().includes('hor') || k.toLowerCase().includes('hora'));
-            const chaveServ = Object.keys(row).find(k => k.toLowerCase().includes('servi') || k.toLowerCase().includes('tarefa') || k.toLowerCase().includes('check'));
-            const chaveObs = Object.keys(row).find(k => k.toLowerCase().includes('obs'));
-
-            const ticket = chaveTicket ? (row[chaveTicket] || 'S/N').toString().trim() : 'S/N';
-            const dataAgendamento = chaveData ? (row[chaveData] || '').toString().trim() : '';
-            const horaAgendamento = chaveHora ? (row[chaveHora] || '').toString().trim() : '';
-            const servicosTexto = chaveServ ? (row[chaveServ] || '').toString().trim() : '';
-            const obs = chaveObs ? (row[chaveObs] || '').toString().trim() : '';
-
-            let itens = [];
-            if (servicosTexto) {
-              itens = servicosTexto.split(/[,|\/]/).map(n => ({ nome: n.trim(), feito: false })).filter(i => i.nome.length > 0);
-            }
-            if (itens.length === 0) {
-              itens = [{ nome: 'Manutenção / Instalação', feito: false }];
-            }
-
-            manutencoes.unshift({
-              id: (Date.now() + index).toString(),
-              placa,
-              ticket,
-              dataAgendamento,
-              horaAgendamento,
-              obs,
-              itens,
-              status: 'aguardando',
-              dataCadastro: new Date().toLocaleDateString('pt-BR')
-            });
-
-            importadosCount++;
-          });
-
-          if (importadosCount > 0) {
-            salvarDados();
-            renderizarPainel();
-            alert(`Sucesso! ${importadosCount} registro(s) importado(s).`);
-          } else {
-            alert('Não foi possível encontrar a coluna "Placa" na planilha.');
-          }
-        } catch (err) {
-          alert('Erro ao ler a planilha.');
-        }
+      const registro = {
+        id: editId || Date.now().toString(),
+        placa,
+        local,
+        regime,
+        momento,
+        tempTK,
+        tempTermometro,
+        setPoint,
+        dataHora,
+        conferente,
+        obs
       };
 
-      reader.readAsArrayBuffer(file);
-      event.target.value = '';
+      if (editId) {
+        medicoes = medicoes.map(m => (m.id === editId ? registro : m));
+      } else {
+        medicoes.unshift(registro);
+      }
+
+      salvarStorage();
+      cancelarEdicao();
+      renderizar();
     }
 
-    function baixarModeloExcel() {
-      const dadosModelo = [
-        { Placa: "ABC-1234", Ticket: "TCK-8842", "Data Agendamento": "2026-10-30", Horario: "08:30", Servicos: "Instalação Rastreador, Alarme", Observacoes: "Trazer sem carga" }
-      ];
+    function editarMedicao(id) {
+      const item = medicoes.find(m => m.id === id);
+      if (!item) return;
 
-      const worksheet = XLSX.utils.json_to_sheet(dadosModelo);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Veiculos");
-      XLSX.writeFile(workbook, "modelo_importacao_ticket.xlsx");
+      document.getElementById('editId').value = item.id;
+      document.getElementById('inputPlaca').value = item.placa;
+      document.getElementById('inputLocal').value = item.local || '';
+      document.getElementById('inputRegime').value = item.regime;
+      document.getElementById('inputMomento').value = item.momento;
+      document.getElementById('inputTempTK').value = item.tempTK;
+      document.getElementById('inputTempTermometro').value = item.tempTermometro;
+      document.getElementById('inputSetPoint').value = item.setPoint !== null ? item.setPoint : '';
+      document.getElementById('inputDataHora').value = item.dataHora;
+      document.getElementById('inputConferente').value = item.conferente || '';
+      document.getElementById('inputObs').value = item.obs || '';
+
+      document.getElementById('tituloForm').innerHTML = `<i data-lucide="edit-3" class="w-4 h-4 text-amber-400"></i> Editando ${item.placa}`;
+      document.getElementById('btnSalvar').innerHTML = `<i data-lucide="check" class="w-4 h-4"></i> <span>Atualizar Medição</span>`;
+      document.getElementById('btnCancelarEdicao').classList.remove('hidden');
+
+      atualizarPrevias();
+      if (window.lucide) lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function removerRegistro(id) {
-      if (confirm('Deseja excluir este registro?')) {
-        manutencoes = manutencoes.filter(m => m.id !== id);
-        salvarDados();
-        renderizarPainel();
+    function cancelarEdicao() {
+      document.getElementById('formMedicao').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('tituloForm').innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i> Nova Medição`;
+      document.getElementById('btnSalvar').innerHTML = `<i data-lucide="save" class="w-4 h-4"></i> <span>Registrar Medição</span>`;
+      document.getElementById('btnCancelarEdicao').classList.add('hidden');
+      definirDataHoraAgora();
+      atualizarPrevias();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function excluirMedicao(id) {
+      if (confirm('Deseja excluir esta medição?')) {
+        medicoes = medicoes.filter(m => m.id !== id);
+        salvarStorage();
+        renderizar();
       }
     }
 
     function limparTudo() {
-      if (confirm('Deseja apagar todos os registros?')) {
-        manutencoes = [];
-        salvarDados();
-        renderizarPainel();
+      if (medicoes.length === 0) return;
+      if (confirm('Deseja apagar todo o histórico de medições?')) {
+        medicoes = [];
+        salvarStorage();
+        renderizar();
       }
     }
 
-    function filtrarEHighlight(termo) {
-      document.querySelectorAll('.card-manutencao').forEach(el => {
-        const textoBusca = el.getAttribute('data-busca');
-        if (termo && textoBusca.includes(termo)) {
-          el.classList.add('highlight-search');
-        } else {
-          el.classList.remove('highlight-search');
-        }
-      });
+    function formatarDataHora(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     }
 
-    function exportarExcel() {
-      if (manutencoes.length === 0) {
-        alert('Nenhum dado para exportar!');
+    function renderizar() {
+      const busca = document.getElementById('campoBusca').value.trim().toLowerCase();
+      const regimeFiltro = document.getElementById('filtroRegime').value;
+
+      const filtrados = medicoes.filter(m => {
+        const bateBusca =
+          !busca ||
+          m.placa.toLowerCase().includes(busca) ||
+          (m.local && m.local.toLowerCase().includes(busca)) ||
+          (m.conferente && m.conferente.toLowerCase().includes(busca)) ||
+          (m.obs && m.obs.toLowerCase().includes(busca));
+        const bateRegime = regimeFiltro === 'todos' || m.regime === regimeFiltro;
+        return bateBusca && bateRegime;
+      });
+
+      // Atualiza estatísticas
+      let okCount = 0;
+      let alertaCount = 0;
+      medicoes.forEach(m => {
+        const st = avaliarStatus(m);
+        if (st.tipo === 'ok') okCount++;
+        else alertaCount++;
+      });
+
+      document.getElementById('statTotal').textContent = medicoes.length;
+      document.getElementById('statOk').textContent = okCount;
+      document.getElementById('statAlerta').textContent = alertaCount;
+      document.getElementById('statUltimaPlaca').textContent = medicoes.length > 0 ? medicoes[0].placa : '--';
+      document.getElementById('contadorLista').textContent = `${filtrados.length} ${filtrados.length === 1 ? 'registro' : 'registros'}`;
+
+      const lista = document.getElementById('listaMedicoes');
+      if (filtrados.length === 0) {
+        lista.innerHTML = `<div class="text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-xl">Nenhuma medição encontrada.</div>`;
         return;
       }
 
-      const dadosExport = manutencoes.map(m => ({
-        Placa: m.placa,
-        Ticket: m.ticket,
-        "Data Agendamento": formatarDataBR(m.dataAgendamento) || "Não agendado",
-        Horario: m.horaAgendamento || "-",
-        Status: m.status,
-        Serviços: m.itens.map(i => `${i.nome} [${i.feito ? 'CONCLUIDO' : 'PENDENTE'}]`).join(' | '),
-        Observações: m.obs || "",
-        "Data Cadastro": m.dataCadastro
-      }));
+      lista.innerHTML = filtrados.map(m => {
+        const st = avaliarStatus(m);
+        const diff = Math.abs(m.tempTK - m.tempTermometro).toFixed(1);
 
-      const worksheet = XLSX.utils.json_to_sheet(dadosExport);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Manutencoes");
-      XLSX.writeFile(workbook, `relatorio_frota_ticket_${new Date().toISOString().slice(0,10)}.xlsx`);
+        return `
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-2.5 py-0.5 rounded-md font-mono font-bold text-sm">
+                  ${m.placa}
+                </span>
+                <span class="text-xs px-2 py-0.5 rounded-md border font-medium ${st.cor}">
+                  ${st.texto}
+                </span>
+                <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md">
+                  ${m.regime}
+                </span>
+                <span class="text-xs text-slate-400">• ${m.momento}</span>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button onclick="editarMedicao('${m.id}')" title="Editar" class="text-slate-400 hover:text-cyan-400 p-1.5 rounded-lg hover:bg-slate-800 transition">
+                  <i data-lucide="edit-3" class="w-4 h-4"></i>
+                </button>
+                <button onclick="excluirMedicao('${m.id}')" title="Excluir" class="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-slate-800 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- PAINEL DE LEITURAS -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-900/90 border border-slate-800/80 rounded-lg p-3">
+              <div>
+                <span class="block text-[10px] uppercase text-slate-400">Painel Thermo King</span>
+                <span class="text-base font-mono font-bold text-cyan-300">${m.tempTK.toFixed(1)} °C</span>
+              </div>
+              <div>
+                <span class="block text-[10px] uppercase text-slate-400">Termômetro</span>
+                <span class="text-base font-mono font-bold text-amber-300">${m.tempTermometro.toFixed(1)} °C</span>
+              </div>
+              <div>
+                <span class="block text-[10px] uppercase text-slate-400">Diferença</span>
+                <span class="text-sm font-mono font-semibold text-slate-200">${diff} °C</span>
+              </div>
+              <div>
+                <span class="block text-[10px] uppercase text-slate-400">Set Point</span>
+                <span class="text-sm font-mono font-semibold text-slate-300">${m.setPoint !== null ? m.setPoint.toFixed(1) + ' °C' : '--'}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div class="flex flex-wrap items-center gap-3">
+                <span><strong class="text-slate-300">Data/Hora:</strong> ${formatarDataHora(m.dataHora)}</span>
+                ${m.local ? `<span><strong class="text-slate-300">Local:</strong> ${m.local}</span>` : ''}
+                ${m.conferente ? `<span><strong class="text-slate-300">Conferente:</strong> ${m.conferente}</span>` : ''}
+              </div>
+            </div>
+
+            ${m.obs ? `<p class="text-xs text-slate-400 italic bg-slate-900/60 px-3 py-1.5 rounded border border-slate-800/60">Obs: ${m.obs}</p>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function exportarExcel() {
+      if (medicoes.length === 0) {
+        alert('Não há medições registradas para exportar.');
+        return;
+      }
+
+      const dados = medicoes.map(m => {
+        const st = avaliarStatus(m);
+        return {
+          'Data e Hora': formatarDataHora(m.dataHora),
+          'Placa': m.placa,
+          'Doca / Local': m.local || '-',
+          'Regime': m.regime,
+          'Momento': m.momento,
+          'Painel Thermo King (°C)': m.tempTK,
+          'Termômetro (°C)': m.tempTermometro,
+          'Diferença (°C)': Number(Math.abs(m.tempTK - m.tempTermometro).toFixed(1)),
+          'Set Point (°C)': m.setPoint !== null ? m.setPoint : '',
+          'Status': st.texto,
+          'Conferente': m.conferente || '-',
+          'Observações': m.obs || ''
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(dados);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Medicoes_ThermoKing');
+      XLSX.writeFile(wb, `medicoes_thermoking_${new Date().toISOString().slice(0, 10)}.xlsx`);
     }
   </script>
 </body>
