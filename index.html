@@ -3,650 +3,918 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Controle de Temperatura - Thermo King x Termômetro</title>
+  <title>Controle e Check-list de Devoluções</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #areaImpressao {
+        display: block !important;
+      }
+    }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
 
-  <!-- TOAST DE CONFIRMAÇÃO -->
-  <div id="toastAviso" class="fixed bottom-5 right-5 z-50 hidden bg-emerald-600 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 transition">
+  <!-- NOTIFICAÇÃO -->
+  <div id="toastAviso" class="no-print fixed bottom-5 right-5 z-50 hidden bg-emerald-600 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
     <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-    <span id="toastTexto">Medição salva com sucesso!</span>
+    <span id="toastTexto">Salvo com sucesso!</span>
   </div>
 
   <!-- CABEÇALHO -->
-  <header class="bg-slate-900 border-b border-slate-800 px-4 sm:px-6 py-4 sticky top-0 z-30 shadow-md">
+  <header class="no-print bg-slate-900 border-b border-slate-800 px-4 sm:px-6 py-4 sticky top-0 z-30 shadow-md">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="bg-cyan-500/15 border border-cyan-500/30 p-2.5 rounded-xl text-cyan-400">
-          <i data-lucide="thermometer-snowflake" class="w-6 h-6"></i>
+        <div class="bg-amber-500/15 border border-amber-500/30 p-2.5 rounded-xl text-amber-400">
+          <i data-lucide="clipboard-check" class="w-6 h-6"></i>
         </div>
         <div>
-          <h1 class="text-lg sm:text-xl font-bold text-white leading-tight">Medição de Temperatura • Thermo King</h1>
-          <p class="text-xs text-slate-400">Registro comparativo: Painel Thermo King vs. Termômetro</p>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold text-white leading-tight">Check-list e Controle de Devoluções</h1>
+            <span id="badgeFirebase" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">
+              Modo Local
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Placa, motorista, senha, produtos, vale, ocorrências, impressão e assinatura</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <div class="relative w-40 sm:w-52">
+        <div class="relative w-44 sm:w-60">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-          <input id="campoBusca" type="text" placeholder="Buscar placa, doca..."
-                 class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+          <input id="campoBusca" type="text" placeholder="Buscar placa, motorista, senha..."
+                 class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-white focus:outline-none focus:border-amber-500">
         </div>
 
-        <select id="filtroRegime" onchange="renderizar()"
-                class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
-          <option value="todos">Todos os regimes</option>
-          <option value="Congelado">Congelado</option>
-          <option value="Resfriado">Resfriado</option>
-          <option value="Seco / Ambiente">Seco / Ambiente</option>
+        <select id="filtroVale"
+                class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+          <option value="todos">Vale: Todos</option>
+          <option value="Sim">Vale: Sim</option>
+          <option value="Não">Vale: Não</option>
+          <option value="Pendente">Vale: Pendente</option>
         </select>
 
-        <button type="button" onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition" title="Baixar planilha Excel">
+        <button type="button" id="btnExportar" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition cursor-pointer">
           <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-          <span>Excel</span>
-        </button>
-
-        <button type="button" onclick="baixarBackupJSON()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition" title="Salvar cópia de segurança">
-          <i data-lucide="download" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">Backup</span>
-        </button>
-
-        <label class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium px-3 py-2 rounded-lg flex items-center gap-1.5 transition cursor-pointer" title="Restaurar backup JSON">
-          <i data-lucide="upload" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">Restaurar</span>
-          <input type="file" accept=".json" onchange="restaurarBackupJSON(event)" class="hidden">
-        </label>
-
-        <button type="button" onclick="limparTudo()" class="bg-red-950/60 hover:bg-red-900/70 text-red-300 border border-red-800/50 p-2 rounded-lg transition" title="Apagar todos os registros">
-          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Exportar Excel</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+  <main class="no-print flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
 
-    <!-- ALERTA CASO LOCALSTORAGE ESTEJA BLOQUEADO -->
-    <div id="avisoStorage" class="hidden bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs px-4 py-3 rounded-xl">
-      Atenção: seu navegador está bloqueando o salvamento automático neste modo de visualização. Os registros ficarão salvos enquanto a aba estiver aberta — use o botão <strong>Backup</strong> ou <strong>Excel</strong> antes de fechar.
+    <!-- AVISO FIREBASE -->
+    <div id="avisoConfig" class="hidden bg-slate-900 border border-amber-500/30 text-slate-300 text-xs px-4 py-3 rounded-xl">
+      Para sincronizar na nuvem, preencha <code class="bg-slate-800 text-amber-300 px-1.5 py-0.5 rounded">firebaseConfig</code> no código. Enquanto isso, tudo fica salvo no navegador.
     </div>
 
-    <!-- CARDS DE RESUMO -->
+    <!-- RESUMO -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <span class="text-[11px] uppercase text-slate-400 font-semibold">Medições Registradas</span>
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Total de Registros</span>
         <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <span class="text-[11px] uppercase text-slate-400 font-semibold">Dentro do Padrão</span>
-        <p id="statOk" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Com Vale</span>
+        <p id="statValeSim" class="text-2xl font-bold text-amber-400 mt-1">0</p>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <span class="text-[11px] uppercase text-slate-400 font-semibold">Fora / Divergente</span>
-        <p id="statAlerta" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Sem Vale / Pendente</span>
+        <p id="statValeOutros" class="text-2xl font-bold text-cyan-400 mt-1">0</p>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <span class="text-[11px] uppercase text-slate-400 font-semibold">Última Placa Medida</span>
-        <p id="statUltimaPlaca" class="text-xl font-bold font-mono text-cyan-400 mt-1">--</p>
+        <span class="text-[11px] uppercase text-slate-400 font-semibold">Última Placa</span>
+        <p id="statUltimaPlaca" class="text-xl font-bold font-mono text-emerald-400 mt-1">--</p>
       </div>
     </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-      <!-- FORMULÁRIO DE MEDIÇÃO -->
-      <section class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-5 h-fit space-y-4">
+      <!-- FORMULÁRIO E CHECK-LIST -->
+      <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-5 h-fit space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h2 id="tituloForm" class="text-base font-bold text-white flex items-center gap-2">
-            <i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i>
-            Nova Medição
+            <i data-lucide="plus-circle" class="w-4 h-4 text-amber-400"></i>
+            Novo Check-list de Devolução
           </h2>
-          <button type="button" id="btnCancelarEdicao" onclick="cancelarEdicao()" class="hidden text-xs text-slate-400 hover:text-white underline">
+          <button type="button" id="btnCancelarEdicao" class="hidden text-xs text-slate-400 hover:text-white underline cursor-pointer">
             Cancelar edição
           </button>
         </div>
 
         <div id="erroForm" class="hidden bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs px-3 py-2 rounded-lg"></div>
 
-        <div id="formMedicao" class="space-y-3.5">
+        <div class="space-y-4">
           <input type="hidden" id="editId">
 
-          <div class="grid grid-cols-2 gap-3">
+          <!-- PLACA, MOTORISTA, SENHA -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Placa do Veículo *</label>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Placa *</label>
               <input id="inputPlaca" type="text" placeholder="ABC-1D23"
-                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono font-bold uppercase focus:outline-none focus:border-cyan-500">
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono font-bold uppercase focus:outline-none focus:border-amber-500">
             </div>
             <div>
-              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Doca / Local</label>
-              <input id="inputLocal" type="text" placeholder="Ex: Doca 02 / Pátio"
-                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Motorista *</label>
+              <input id="inputMotorista" type="text" placeholder="Nome do motorista"
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Senha *</label>
+              <input id="inputSenha" type="text" placeholder="Ex: 4829"
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono font-bold focus:outline-none focus:border-amber-500">
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <!-- QUEM RECEBEU E SE VAI SER VALE -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Regime da Carga</label>
-              <select id="inputRegime" onchange="atualizarPrevias()"
-                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
-                <option value="Congelado">Congelado (≤ -12°C)</option>
-                <option value="Resfriado">Resfriado (0°C a 7°C)</option>
-                <option value="Seco / Ambiente">Seco / Ambiente</option>
-              </select>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Quem Recebeu *</label>
+              <input id="inputQuemRecebeu" type="text" placeholder="Nome de quem recebeu"
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
             </div>
             <div>
-              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Momento</label>
-              <select id="inputMomento"
-                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
-                <option value="Início Carregamento">Início Carregamento</option>
-                <option value="Fim Carregamento">Fim Carregamento</option>
-                <option value="Chegada / Descarga">Chegada / Descarga</option>
-                <option value="Conferência Pátio">Conferência Pátio</option>
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Vai ser Vale?</label>
+              <select id="inputVale"
+                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                <option value="Sim">Sim</option>
+                <option value="Não">Não</option>
+                <option value="Pendente">Pendente</option>
               </select>
             </div>
           </div>
 
-          <!-- LEITURAS DE TEMPERATURA -->
+          <!-- PRODUTOS QUE VOLTARAM E QUANTIDADE -->
           <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-3">
-            <span class="block text-[11px] uppercase text-cyan-400 font-bold tracking-wide">Leituras (°C)</span>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[11px] text-slate-400 font-medium mb-1">Painel Thermo King *</label>
-                <input id="inputTempTK" type="text" inputmode="decimal" placeholder="-18.0"
-                       oninput="atualizarPrevias()"
-                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base text-cyan-300 font-mono font-bold focus:outline-none focus:border-cyan-500">
-              </div>
-
-              <div>
-                <label class="block text-[11px] text-slate-400 font-medium mb-1">Termômetro Manual *</label>
-                <input id="inputTempTermometro" type="text" inputmode="decimal" placeholder="-16.5"
-                       oninput="atualizarPrevias()"
-                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base text-amber-300 font-mono font-bold focus:outline-none focus:border-cyan-500">
-              </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] uppercase text-amber-400 font-bold tracking-wide">Produto que Voltou e Quantidade</span>
+              <button type="button" id="btnAddProduto" class="text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Adicionar produto</span>
+              </button>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 pt-1">
-              <div>
-                <label class="block text-[11px] text-slate-400 font-medium mb-1">Set Point (Alvo °C)</label>
-                <input id="inputSetPoint" type="text" inputmode="decimal" placeholder="-18.0"
-                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-cyan-500">
-              </div>
-              <div class="flex flex-col justify-end">
-                <div id="previewDiferenca" class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-400 text-center">
-                  Diferença: --
-                </div>
-              </div>
+            <div id="containerProdutos" class="space-y-2"></div>
+          </div>
+
+          <!-- CHECK-LIST DE OCORRÊNCIAS E MOTIVOS -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <span class="block text-[11px] uppercase text-amber-400 font-bold tracking-wide">Check-list de Ocorrência e Motivo</span>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-200">
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Falta">
+                <span>Falta</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Avaria">
+                <span>Avaria</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Devolução Total">
+                <span>Devolução Total</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Devolução Parcial">
+                <span>Devolução Parcial</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Cliente não pediu">
+                <span>Cliente não pediu</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Retirada">
+                <span>Retirada</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Local fechado">
+                <span>Local fechado</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Qualidade do produto">
+                <span>Qualidade do produto</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Sobra">
+                <span>Sobra</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Quantidade acima">
+                <span>Quantidade acima</span>
+              </label>
+
+              <label class="flex items-center gap-2 cursor-pointer bg-slate-900/70 p-2 rounded-lg border border-slate-800/80 sm:col-span-2">
+                <input type="checkbox" class="chk-ocorrencia rounded text-amber-500 focus:ring-0" value="Cliente desistiu da compra">
+                <span>Cliente desistiu da compra</span>
+              </label>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Data e Hora</label>
               <input id="inputDataHora" type="datetime-local"
-                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
             </div>
             <div>
-              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Conferente</label>
-              <input id="inputConferente" type="text" placeholder="Seu nome"
-                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+              <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Observações</label>
+              <input id="inputObs" type="text" placeholder="Ex: NF, lote, detalhe..."
+                     class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
             </div>
           </div>
 
-          <div>
-            <label class="block text-[11px] uppercase text-slate-400 font-semibold mb-1">Observações</label>
-            <textarea id="inputObs" rows="2" placeholder="Ex: Baú pré-resfriado, porta aberta, degelo ativo..."
-                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"></textarea>
-          </div>
-
-          <button type="button" id="btnSalvar" onclick="salvarMedicao()"
-                  class="w-full bg-cyan-600 hover:bg-cyan-500 active:scale-[0.99] text-white font-semibold text-sm py-2.5 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-cyan-950/50 cursor-pointer">
+          <button type="button" id="btnSalvar"
+                  class="w-full bg-amber-600 hover:bg-amber-500 active:scale-[0.99] text-white font-semibold text-sm py-2.5 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-amber-950/40 cursor-pointer">
             <i data-lucide="save" class="w-4 h-4"></i>
-            <span>Registrar Medição</span>
+            <span>Salvar Check-list</span>
           </button>
         </div>
       </section>
 
-      <!-- HISTÓRICO DE MEDIÇÕES -->
-      <section class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <!-- LISTA DE CHECK-LISTS REGISTRADOS -->
+      <section class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h2 class="text-base font-bold text-white flex items-center gap-2">
-            <i data-lucide="clipboard-list" class="w-4 h-4 text-cyan-400"></i>
-            Histórico de Medições
+            <i data-lucide="list-checks" class="w-4 h-4 text-amber-400"></i>
+            Check-lists Registrados
           </h2>
           <span id="contadorLista" class="text-xs text-slate-400">0 registros</span>
         </div>
 
-        <div id="listaMedicoes" class="space-y-3"></div>
+        <div id="listaRegistros" class="space-y-3"></div>
       </section>
 
     </div>
   </main>
 
-  <script>
-    const STORAGE_KEY = 'medicoes_thermoking_v2';
-    let storageDisponivel = true;
-    let medicoes = [];
+  <!-- FOLHA DE IMPRESSÃO COM CHECK-LIST E ASSINATURA -->
+  <div id="areaImpressao" class="hidden p-6 text-gray-900 bg-white max-w-4xl mx-auto"></div>
 
-    function verificarStorage() {
-      try {
-        const teste = '__teste_storage__';
-        localStorage.setItem(teste, '1');
-        localStorage.removeItem(teste);
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      doc,
+      onSnapshot,
+      query,
+      orderBy,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    function carregarStorage() {
-      storageDisponivel = verificarStorage();
-      if (!storageDisponivel) {
-        document.getElementById('avisoStorage').classList.remove('hidden');
-        return [];
-      }
+    // =========================================================================
+    // COLE SUAS CHAVES DO FIREBASE AQUI PARA SINCRONIZAR EM TEMPO REAL
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "SUA_API_KEY",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      projectId: "SEU_PROJECT_ID",
+      storageBucket: "SEU_PROJETO.appspot.com",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+
+    const COLECAO = "checklist_devolucoes";
+    const LOCAL_KEY = "checklist_devolucoes_local_v1";
+
+    const ITENS_CHECKLIST = [
+      "Falta",
+      "Avaria",
+      "Devolução Total",
+      "Devolução Parcial",
+      "Cliente não pediu",
+      "Retirada",
+      "Local fechado",
+      "Qualidade do produto",
+      "Sobra",
+      "Quantidade acima",
+      "Cliente desistiu da compra"
+    ];
+
+    let db = null;
+    let firebaseAtivo = false;
+    let registros = [];
+
+    function carregarLocal() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [];
+        return JSON.parse(localStorage.getItem(LOCAL_KEY)) || [];
       } catch {
         return [];
       }
     }
 
-    function salvarStorage() {
-      if (!storageDisponivel) return;
+    function salvarLocal() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(medicoes));
-      } catch (e) {
-        document.getElementById('avisoStorage').classList.remove('hidden');
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(registros));
+      } catch {}
+    }
+
+    function iniciarSistema() {
+      const badge = document.getElementById("badgeFirebase");
+
+      if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "SUA_API_KEY") {
+        document.getElementById("avisoConfig").classList.remove("hidden");
+        badge.textContent = "Salvo no Navegador";
+        registros = carregarLocal();
+        renderizar();
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        firebaseAtivo = true;
+
+        const q = query(collection(db, COLECAO), orderBy("criadoEmMs", "desc"));
+        onSnapshot(
+          q,
+          (snapshot) => {
+            registros = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+            badge.textContent = "Firebase Online";
+            badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium";
+            renderizar();
+          },
+          (error) => {
+            badge.textContent = "Erro Firebase";
+            badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-medium";
+            mostrarErro("Erro no Firestore: " + error.message);
+          }
+        );
+      } catch {
+        registros = carregarLocal();
+        renderizar();
       }
     }
 
-    function mostrarToast(texto) {
-      const toast = document.getElementById('toastAviso');
-      document.getElementById('toastTexto').textContent = texto;
-      toast.classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => {
-        toast.classList.add('hidden');
-      }, 2800);
-    }
-
-    function parseNumero(valor) {
-      if (valor === null || valor === undefined) return NaN;
-      const limpo = String(valor).trim().replace(',', '.');
-      if (limpo === '') return NaN;
-      return Number(limpo);
-    }
-
-    function getAgoraISO() {
-      const agora = new Date();
-      agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
-      return agora.toISOString().slice(0, 16);
-    }
-
-    function definirDataHoraAgora() {
-      document.getElementById('inputDataHora').value = getAgoraISO();
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      medicoes = carregarStorage();
-      definirDataHoraAgora();
-      renderizar();
-      document.getElementById('campoBusca').addEventListener('input', renderizar);
-      if (window.lucide) lucide.createIcons();
-    });
-
-    function avaliarStatus(item) {
-      const diff = Math.abs(item.tempTK - item.tempTermometro);
-      let foraFaixa = false;
-
-      if (item.regime === 'Congelado' && (item.tempTermometro > -12 || item.tempTK > -12)) {
-        foraFaixa = true;
-      } else if (item.regime === 'Resfriado' && (item.tempTermometro < 0 || item.tempTermometro > 7)) {
-        foraFaixa = true;
-      }
-
-      if (foraFaixa) {
-        return { tipo: 'alerta', texto: 'Fora da faixa', cor: 'bg-rose-500/15 text-rose-300 border-rose-500/30' };
-      }
-      if (diff > 3) {
-        return { tipo: 'atencao', texto: `Divergência ${diff.toFixed(1)}°C`, cor: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
-      }
-      return { tipo: 'ok', texto: 'Conforme', cor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
-    }
-
-    function atualizarPrevias() {
-      const tk = parseNumero(document.getElementById('inputTempTK').value);
-      const term = parseNumero(document.getElementById('inputTempTermometro').value);
-      const el = document.getElementById('previewDiferenca');
-
-      if (!Number.isNaN(tk) && !Number.isNaN(term)) {
-        const diff = Math.abs(tk - term).toFixed(1);
-        const alerta = parseFloat(diff) > 3;
-        el.textContent = `Diferença: ${diff} °C`;
-        el.className = `border rounded-lg px-3 py-1.5 text-xs font-semibold text-center ${
-          alerta
-            ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-        }`;
-      } else {
-        el.textContent = 'Diferença: --';
-        el.className = 'bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-400 text-center';
-      }
+    function mostrarToast(msg) {
+      const toast = document.getElementById("toastAviso");
+      document.getElementById("toastTexto").textContent = msg;
+      toast.classList.remove("hidden");
+      if (window.lucide) window.lucide.createIcons();
+      clearTimeout(window._t);
+      window._t = setTimeout(() => toast.classList.add("hidden"), 2800);
     }
 
     function mostrarErro(msg) {
-      const el = document.getElementById('erroForm');
+      const el = document.getElementById("erroForm");
       if (!msg) {
-        el.classList.add('hidden');
-        el.textContent = '';
+        el.classList.add("hidden");
+        el.textContent = "";
         return;
       }
       el.textContent = msg;
-      el.classList.remove('hidden');
+      el.classList.remove("hidden");
     }
 
-    function salvarMedicao() {
-      mostrarErro('');
-
-      const editId = document.getElementById('editId').value;
-      const placa = document.getElementById('inputPlaca').value.toUpperCase().trim();
-      const local = document.getElementById('inputLocal').value.trim();
-      const regime = document.getElementById('inputRegime').value;
-      const momento = document.getElementById('inputMomento').value;
-      const tempTK = parseNumero(document.getElementById('inputTempTK').value);
-      const tempTermometro = parseNumero(document.getElementById('inputTempTermometro').value);
-      const setPointNum = parseNumero(document.getElementById('inputSetPoint').value);
-      const setPoint = !Number.isNaN(setPointNum) ? setPointNum : null;
-      const dataHora = document.getElementById('inputDataHora').value || getAgoraISO();
-      const conferente = document.getElementById('inputConferente').value.trim();
-      const obs = document.getElementById('inputObs').value.trim();
-
-      if (!placa) {
-        mostrarErro('Informe a placa do veículo.');
-        document.getElementById('inputPlaca').focus();
-        return;
-      }
-      if (Number.isNaN(tempTK)) {
-        mostrarErro('Informe a temperatura do painel Thermo King (ex: -18 ou -18,5).');
-        document.getElementById('inputTempTK').focus();
-        return;
-      }
-      if (Number.isNaN(tempTermometro)) {
-        mostrarErro('Informe a temperatura medida no termômetro (ex: -16,5).');
-        document.getElementById('inputTempTermometro').focus();
-        return;
-      }
-
-      const registro = {
-        id: editId || Date.now().toString(),
-        placa,
-        local,
-        regime,
-        momento,
-        tempTK,
-        tempTermometro,
-        setPoint,
-        dataHora,
-        conferente,
-        obs
-      };
-
-      if (editId) {
-        medicoes = medicoes.map(m => (m.id === editId ? registro : m));
-        mostrarToast(`Medição de ${placa} atualizada!`);
-      } else {
-        medicoes.unshift(registro);
-        mostrarToast(`Medição de ${placa} registrada!`);
-      }
-
-      salvarStorage();
-      limparCamposFormulario();
-      renderizar();
-    }
-
-    function limparCamposFormulario() {
-      document.getElementById('editId').value = '';
-      document.getElementById('inputPlaca').value = '';
-      document.getElementById('inputLocal').value = '';
-      document.getElementById('inputTempTK').value = '';
-      document.getElementById('inputTempTermometro').value = '';
-      document.getElementById('inputSetPoint').value = '';
-      document.getElementById('inputObs').value = '';
-      // Mantém o nome do conferente preenchido para agilizar as próximas medições
-      document.getElementById('tituloForm').innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i> Nova Medição`;
-      document.getElementById('btnSalvar').innerHTML = `<i data-lucide="save" class="w-4 h-4"></i> <span>Registrar Medição</span>`;
-      document.getElementById('btnCancelarEdicao').classList.add('hidden');
-      definirDataHoraAgora();
-      atualizarPrevias();
-      mostrarErro('');
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function editarMedicao(id) {
-      const item = medicoes.find(m => m.id === id);
-      if (!item) return;
-
-      document.getElementById('editId').value = item.id;
-      document.getElementById('inputPlaca').value = item.placa;
-      document.getElementById('inputLocal').value = item.local || '';
-      document.getElementById('inputRegime').value = item.regime;
-      document.getElementById('inputMomento').value = item.momento;
-      document.getElementById('inputTempTK').value = item.tempTK;
-      document.getElementById('inputTempTermometro').value = item.tempTermometro;
-      document.getElementById('inputSetPoint').value = item.setPoint !== null ? item.setPoint : '';
-      document.getElementById('inputDataHora').value = item.dataHora;
-      document.getElementById('inputConferente').value = item.conferente || '';
-      document.getElementById('inputObs').value = item.obs || '';
-
-      document.getElementById('tituloForm').innerHTML = `<i data-lucide="edit-3" class="w-4 h-4 text-amber-400"></i> Editando ${item.placa}`;
-      document.getElementById('btnSalvar').innerHTML = `<i data-lucide="check" class="w-4 h-4"></i> <span>Atualizar Medição</span>`;
-      document.getElementById('btnCancelarEdicao').classList.remove('hidden');
-
-      mostrarErro('');
-      atualizarPrevias();
-      if (window.lucide) lucide.createIcons();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function cancelarEdicao() {
-      limparCamposFormulario();
-    }
-
-    function excluirMedicao(id) {
-      if (confirm('Deseja excluir esta medição?')) {
-        medicoes = medicoes.filter(m => m.id !== id);
-        salvarStorage();
-        renderizar();
-        mostrarToast('Registro excluído.');
-      }
-    }
-
-    function limparTudo() {
-      if (medicoes.length === 0) return;
-      if (confirm('Deseja apagar todo o histórico de medições?')) {
-        medicoes = [];
-        salvarStorage();
-        renderizar();
-        mostrarToast('Histórico limpo.');
-      }
+    function getAgoraISO() {
+      const d = new Date();
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      return d.toISOString().slice(0, 16);
     }
 
     function formatarDataHora(iso) {
-      if (!iso) return '-';
+      if (!iso) return "-";
       const d = new Date(iso);
       if (Number.isNaN(d.getTime())) return iso;
-      return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
     }
 
-    function renderizar() {
-      const busca = document.getElementById('campoBusca').value.trim().toLowerCase();
-      const regimeFiltro = document.getElementById('filtroRegime').value;
+    function criarLinhaProdutoHtml(nome = "", qtd = "") {
+      return `
+        <div class="linha-produto flex items-center gap-2">
+          <input type="text" value="${nome.replace(/"/g, "&quot;")}" placeholder="Produto que voltou"
+                 class="prod-nome flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
+          <input type="number" step="any" min="0" value="${qtd}" placeholder="Qtd"
+                 class="prod-qtd w-20 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-amber-500">
+          <button type="button" onclick="removerLinhaProduto(this)" title="Remover produto"
+                  class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+    }
 
-      const filtrados = medicoes.filter(m => {
-        const bateBusca =
-          !busca ||
-          m.placa.toLowerCase().includes(busca) ||
-          (m.local && m.local.toLowerCase().includes(busca)) ||
-          (m.conferente && m.conferente.toLowerCase().includes(busca)) ||
-          (m.obs && m.obs.toLowerCase().includes(busca));
-        const bateRegime = regimeFiltro === 'todos' || m.regime === regimeFiltro;
-        return bateBusca && bateRegime;
+    window.removerLinhaProduto = function (btn) {
+      const container = document.getElementById("containerProdutos");
+      const linhas = container.querySelectorAll(".linha-produto");
+      if (linhas.length > 1) {
+        btn.closest(".linha-produto").remove();
+      } else {
+        linhas[0].querySelector(".prod-nome").value = "";
+        linhas[0].querySelector(".prod-qtd").value = "";
+      }
+    };
+
+    function adicionarLinhaProduto(nome = "", qtd = "") {
+      const container = document.getElementById("containerProdutos");
+      container.insertAdjacentHTML("beforeend", criarLinhaProdutoHtml(nome, qtd));
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function preencherProdutosFormulario(produtos) {
+      const container = document.getElementById("containerProdutos");
+      container.innerHTML = "";
+      if (Array.isArray(produtos) && produtos.length > 0) {
+        produtos.forEach((p) => adicionarLinhaProduto(p.nome || "", p.qtd ?? ""));
+      } else {
+        adicionarLinhaProduto("", "");
+      }
+    }
+
+    function obterProdutosFormulario() {
+      const linhas = Array.from(document.querySelectorAll("#containerProdutos .linha-produto"));
+      const lista = [];
+      for (const linha of linhas) {
+        const nome = linha.querySelector(".prod-nome").value.trim();
+        const qtdRaw = linha.querySelector(".prod-qtd").value.trim();
+        if (nome || qtdRaw !== "") {
+          lista.push({
+            nome: nome || "Produto não informado",
+            qtd: qtdRaw !== "" ? Number(qtdRaw) : 0
+          });
+        }
+      }
+      return lista;
+    }
+
+    function normalizarChecklist(raw) {
+      const arr = Array.isArray(raw) ? raw : [];
+      return ITENS_CHECKLIST.map((nome) => ({
+        nome,
+        marcado: arr.some((item) =>
+          typeof item === "string" ? item === nome : item.nome === nome && Boolean(item.marcado)
+        )
+      }));
+    }
+
+    function obterChecklistFormulario() {
+      return Array.from(document.querySelectorAll(".chk-ocorrencia")).map((chk) => ({
+        nome: chk.value,
+        marcado: chk.checked
+      }));
+    }
+
+    function preencherChecklistFormulario(raw) {
+      const normalizado = normalizarChecklist(raw);
+      document.querySelectorAll(".chk-ocorrencia").forEach((chk) => {
+        const found = normalizado.find((i) => i.nome === chk.value);
+        chk.checked = Boolean(found && found.marcado);
       });
+    }
 
-      let okCount = 0;
-      let alertaCount = 0;
-      medicoes.forEach(m => {
-        const st = avaliarStatus(m);
-        if (st.tipo === 'ok') okCount++;
-        else alertaCount++;
-      });
+    async function salvarRegistro() {
+      mostrarErro("");
 
-      document.getElementById('statTotal').textContent = medicoes.length;
-      document.getElementById('statOk').textContent = okCount;
-      document.getElementById('statAlerta').textContent = alertaCount;
-      document.getElementById('statUltimaPlaca').textContent = medicoes.length > 0 ? medicoes[0].placa : '--';
-      document.getElementById('contadorLista').textContent = `${filtrados.length} ${filtrados.length === 1 ? 'registro' : 'registros'}`;
+      const editId = document.getElementById("editId").value;
+      const placa = document.getElementById("inputPlaca").value.toUpperCase().trim();
+      const motorista = document.getElementById("inputMotorista").value.trim();
+      const senha = document.getElementById("inputSenha").value.trim();
+      const quemRecebeu = document.getElementById("inputQuemRecebeu").value.trim();
+      const vale = document.getElementById("inputVale").value;
+      const produtos = obterProdutosFormulario();
+      const checklist = obterChecklistFormulario();
+      const dataHora = document.getElementById("inputDataHora").value || getAgoraISO();
+      const obs = document.getElementById("inputObs").value.trim();
 
-      const lista = document.getElementById('listaMedicoes');
-      if (filtrados.length === 0) {
-        lista.innerHTML = `<div class="text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-xl">Nenhuma medição encontrada.</div>`;
+      if (!placa) {
+        mostrarErro("Informe a placa.");
+        document.getElementById("inputPlaca").focus();
+        return;
+      }
+      if (!motorista) {
+        mostrarErro("Informe o motorista.");
+        document.getElementById("inputMotorista").focus();
+        return;
+      }
+      if (!senha) {
+        mostrarErro("Informe a senha.");
+        document.getElementById("inputSenha").focus();
+        return;
+      }
+      if (!quemRecebeu) {
+        mostrarErro("Informe quem recebeu.");
+        document.getElementById("inputQuemRecebeu").focus();
+        return;
+      }
+      if (produtos.length === 0) {
+        mostrarErro("Informe pelo menos um produto que voltou e a quantidade.");
         return;
       }
 
-      lista.innerHTML = filtrados.map(m => {
-        const st = avaliarStatus(m);
-        const diff = Math.abs(m.tempTK - m.tempTermometro).toFixed(1);
+      const btn = document.getElementById("btnSalvar");
+      btn.disabled = true;
+      btn.classList.add("opacity-60");
 
-        return `
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
-            <div class="flex items-start justify-between gap-3 flex-wrap">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-2.5 py-0.5 rounded-md font-mono font-bold text-sm">
-                  ${m.placa}
-                </span>
-                <span class="text-xs px-2 py-0.5 rounded-md border font-medium ${st.cor}">
-                  ${st.texto}
-                </span>
-                <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md">
-                  ${m.regime}
-                </span>
-                <span class="text-xs text-slate-400">• ${m.momento}</span>
-              </div>
+      const dados = {
+        placa,
+        motorista,
+        senha,
+        quemRecebeu,
+        vale,
+        produtos,
+        checklist,
+        dataHora,
+        obs
+      };
 
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="editarMedicao('${m.id}')" title="Editar" class="text-slate-400 hover:text-cyan-400 p-1.5 rounded-lg hover:bg-slate-800 transition">
-                  <i data-lucide="edit-3" class="w-4 h-4"></i>
-                </button>
-                <button type="button" onclick="excluirMedicao('${m.id}')" title="Excluir" class="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-slate-800 transition">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
+      try {
+        if (firebaseAtivo && db) {
+          if (editId) {
+            await updateDoc(doc(db, COLECAO, editId), dados);
+            mostrarToast(`Check-list da placa ${placa} atualizado!`);
+          } else {
+            await addDoc(collection(db, COLECAO), {
+              ...dados,
+              criadoEmMs: Date.now(),
+              criadoEm: serverTimestamp()
+            });
+            mostrarToast(`Check-list da placa ${placa} salvo!`);
+          }
+        } else {
+          if (editId) {
+            registros = registros.map((r) => (r.id === editId ? { ...r, ...dados } : r));
+            mostrarToast(`Check-list da placa ${placa} atualizado!`);
+          } else {
+            registros.unshift({ id: Date.now().toString(), ...dados, criadoEmMs: Date.now() });
+            mostrarToast(`Check-list da placa ${placa} salvo!`);
+          }
+          salvarLocal();
+          renderizar();
+        }
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-900/90 border border-slate-800/80 rounded-lg p-3">
-              <div>
-                <span class="block text-[10px] uppercase text-slate-400">Painel Thermo King</span>
-                <span class="text-base font-mono font-bold text-cyan-300">${m.tempTK.toFixed(1)} °C</span>
-              </div>
-              <div>
-                <span class="block text-[10px] uppercase text-slate-400">Termômetro</span>
-                <span class="text-base font-mono font-bold text-amber-300">${m.tempTermometro.toFixed(1)} °C</span>
-              </div>
-              <div>
-                <span class="block text-[10px] uppercase text-slate-400">Diferença</span>
-                <span class="text-sm font-mono font-semibold text-slate-200">${diff} °C</span>
-              </div>
-              <div>
-                <span class="block text-[10px] uppercase text-slate-400">Set Point</span>
-                <span class="text-sm font-mono font-semibold text-slate-300">${m.setPoint !== null ? m.setPoint.toFixed(1) + ' °C' : '--'}</span>
-              </div>
-            </div>
+        limparFormulario();
+      } catch (err) {
+        mostrarErro("Erro ao salvar: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove("opacity-60");
+      }
+    }
 
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-              <div class="flex flex-wrap items-center gap-3">
-                <span><strong class="text-slate-300">Data/Hora:</strong> ${formatarDataHora(m.dataHora)}</span>
-                ${m.local ? `<span><strong class="text-slate-300">Local:</strong> ${m.local}</span>` : ''}
-                ${m.conferente ? `<span><strong class="text-slate-300">Conferente:</strong> ${m.conferente}</span>` : ''}
-              </div>
-            </div>
+    function limparFormulario() {
+      document.getElementById("editId").value = "";
+      document.getElementById("inputPlaca").value = "";
+      document.getElementById("inputMotorista").value = "";
+      document.getElementById("inputSenha").value = "";
+      document.getElementById("inputQuemRecebeu").value = "";
+      document.getElementById("inputVale").value = "Sim";
+      document.getElementById("inputObs").value = "";
+      document.getElementById("inputDataHora").value = getAgoraISO();
+      preencherProdutosFormulario([]);
+      preencherChecklistFormulario([]);
+      document.getElementById("tituloForm").innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4 text-amber-400"></i> Novo Check-list de Devolução`;
+      document.getElementById("btnSalvar").innerHTML = `<i data-lucide="save" class="w-4 h-4"></i> <span>Salvar Check-list</span>`;
+      document.getElementById("btnCancelarEdicao").classList.add("hidden");
+      mostrarErro("");
+      if (window.lucide) window.lucide.createIcons();
+    }
 
-            ${m.obs ? `<p class="text-xs text-slate-400 italic bg-slate-900/60 px-3 py-1.5 rounded border border-slate-800/60">Obs: ${m.obs}</p>` : ''}
+    window.alternarItemChecklistCard = async function (id, idx) {
+      const reg = registros.find((r) => r.id === id);
+      if (!reg) return;
+      const lista = normalizarChecklist(reg.checklist);
+      if (!lista[idx]) return;
+      lista[idx].marcado = !lista[idx].marcado;
+
+      try {
+        if (firebaseAtivo && db) {
+          await updateDoc(doc(db, COLECAO, id), { checklist: lista });
+        } else {
+          registros = registros.map((r) => (r.id === id ? { ...r, checklist: lista } : r));
+          salvarLocal();
+          renderizar();
+        }
+      } catch (err) {
+        mostrarErro("Erro ao atualizar check-list: " + err.message);
+      }
+    };
+
+    window.editarRegistro = function (id) {
+      const reg = registros.find((r) => r.id === id);
+      if (!reg) return;
+
+      document.getElementById("editId").value = reg.id;
+      document.getElementById("inputPlaca").value = reg.placa || "";
+      document.getElementById("inputMotorista").value = reg.motorista || "";
+      document.getElementById("inputSenha").value = reg.senha || "";
+      document.getElementById("inputQuemRecebeu").value = reg.quemRecebeu || "";
+      document.getElementById("inputVale").value = reg.vale || "Sim";
+      document.getElementById("inputDataHora").value = reg.dataHora || getAgoraISO();
+      document.getElementById("inputObs").value = reg.obs || "";
+      preencherProdutosFormulario(reg.produtos);
+      preencherChecklistFormulario(reg.checklist);
+
+      document.getElementById("tituloForm").innerHTML = `<i data-lucide="edit-3" class="w-4 h-4 text-cyan-400"></i> Editando Placa ${reg.placa}`;
+      document.getElementById("btnSalvar").innerHTML = `<i data-lucide="check" class="w-4 h-4"></i> <span>Atualizar Check-list</span>`;
+      document.getElementById("btnCancelarEdicao").classList.remove("hidden");
+
+      if (window.lucide) window.lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.excluirRegistro = async function (id) {
+      if (!confirm("Deseja excluir este check-list?")) return;
+      try {
+        if (firebaseAtivo && db) {
+          await deleteDoc(doc(db, COLECAO, id));
+        } else {
+          registros = registros.filter((r) => r.id !== id);
+          salvarLocal();
+          renderizar();
+        }
+        mostrarToast("Registro excluído.");
+      } catch (err) {
+        mostrarErro("Erro ao excluir: " + err.message);
+      }
+    };
+
+    window.imprimirRegistro = function (id) {
+      const r = registros.find((item) => item.id === id);
+      if (!r) return;
+
+      const checklist = normalizarChecklist(r.checklist);
+      const produtos = Array.isArray(r.produtos) ? r.produtos : [];
+      const area = document.getElementById("areaImpressao");
+
+      area.innerHTML = `
+        <div style="border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end;">
+          <div>
+            <h2 style="font-size: 19px; font-weight: 800; margin: 0;">CHECK-LIST DE DEVOLUÇÃO</h2>
+            <p style="font-size: 12px; color: #4b5563; margin: 3px 0 0 0;">Controle de retorno de mercadoria e conferência</p>
           </div>
-        `;
-      }).join('');
+          <div style="text-align: right; font-size: 12px;">
+            <div><strong>Senha:</strong> ${r.senha || "-"}</div>
+            <div><strong>Data/Hora:</strong> ${formatarDataHora(r.dataHora)}</div>
+          </div>
+        </div>
 
-      if (window.lucide) lucide.createIcons();
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12.5px;">
+          <tr>
+            <td style="border: 1px solid #d1d5db; padding: 7px 9px;"><strong>Placa:</strong> ${r.placa || "-"}</td>
+            <td style="border: 1px solid #d1d5db; padding: 7px 9px;"><strong>Motorista:</strong> ${r.motorista || "-"}</td>
+            <td style="border: 1px solid #d1d5db; padding: 7px 9px;"><strong>Senha:</strong> ${r.senha || "-"}</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #d1d5db; padding: 7px 9px;" colspan="2"><strong>Quem Recebeu:</strong> ${r.quemRecebeu || "-"}</td>
+            <td style="border: 1px solid #d1d5db; padding: 7px 9px;"><strong>Vai ser Vale:</strong> ${r.vale || "-"}</td>
+          </tr>
+        </table>
+
+        <div style="margin-bottom: 14px;">
+          <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Produtos que Voltaram e Quantidade</h3>
+          <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+            <thead>
+              <tr style="background: #f3f4f6;">
+                <th style="border: 1px solid #d1d5db; padding: 6px 9px; text-align: left;">Produto</th>
+                <th style="border: 1px solid #d1d5db; padding: 6px 9px; text-align: right; width: 110px;">Quantidade</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${produtos
+                .map(
+                  (p) => `
+                <tr>
+                  <td style="border: 1px solid #d1d5db; padding: 6px 9px;">${p.nome}</td>
+                  <td style="border: 1px solid #d1d5db; padding: 6px 9px; text-align: right; font-weight: 700;">${p.qtd}</td>
+                </tr>
+              `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Check-list de Ocorrências / Motivos</h3>
+          <div style="border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 12px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
+            ${checklist
+              .map(
+                (item) => `
+              <div style="font-size: 12px; display: flex; align-items: center; gap: 7px;">
+                <span style="display: inline-block; width: 14px; height: 14px; border: 1.5px solid #111827; text-align: center; line-height: 12px; font-size: 11px; font-weight: 700;">
+                  ${item.marcado ? "✓" : ""}
+                </span>
+                <span>${item.nome}</span>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div style="margin-bottom: 28px; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 12px; min-height: 48px; font-size: 12px;">
+          <strong>Observações:</strong> ${r.obs || "Sem observações adicionais."}
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 36px; margin-top: 44px; text-align: center; font-size: 12px;">
+          <div>
+            <div style="border-top: 1px solid #111827; padding-top: 6px; font-weight: 700;">Assinatura de Quem Recebeu</div>
+            <div style="color: #4b5563; font-size: 11px; margin-top: 2px;">${r.quemRecebeu || ""}</div>
+          </div>
+          <div>
+            <div style="border-top: 1px solid #111827; padding-top: 6px; font-weight: 700;">Assinatura do Motorista</div>
+            <div style="color: #4b5563; font-size: 11px; margin-top: 2px;">${r.motorista || ""}</div>
+          </div>
+        </div>
+      `;
+
+      window.print();
+    };
+
+    function renderizar() {
+      const busca = document.getElementById("campoBusca").value.trim().toLowerCase();
+      const filtroVale = document.getElementById("filtroVale").value;
+
+      const filtrados = registros.filter((r) => {
+        const produtosTexto = Array.isArray(r.produtos)
+          ? r.produtos.map((p) => p.nome).join(" ").toLowerCase()
+          : "";
+        const bateBusca =
+          !busca ||
+          (r.placa && r.placa.toLowerCase().includes(busca)) ||
+          (r.motorista && r.motorista.toLowerCase().includes(busca)) ||
+          (r.senha && r.senha.toLowerCase().includes(busca)) ||
+          (r.quemRecebeu && r.quemRecebeu.toLowerCase().includes(busca)) ||
+          produtosTexto.includes(busca);
+        const bateVale = filtroVale === "todos" || r.vale === filtroVale;
+        return bateBusca && bateVale;
+      });
+
+      const valeSim = registros.filter((r) => r.vale === "Sim").length;
+      const valeOutros = registros.length - valeSim;
+
+      document.getElementById("statTotal").textContent = registros.length;
+      document.getElementById("statValeSim").textContent = valeSim;
+      document.getElementById("statValeOutros").textContent = valeOutros;
+      document.getElementById("statUltimaPlaca").textContent = registros.length > 0 ? registros[0].placa : "--";
+      document.getElementById("contadorLista").textContent = `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`;
+
+      const lista = document.getElementById("listaRegistros");
+      if (filtrados.length === 0) {
+        lista.innerHTML = `<div class="text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-xl">Nenhum check-list registrado.</div>`;
+        return;
+      }
+
+      lista.innerHTML = filtrados
+        .map((r) => {
+          const checklist = normalizarChecklist(r.checklist);
+          const produtos = Array.isArray(r.produtos) ? r.produtos : [];
+          const corVale =
+            r.vale === "Sim"
+              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+              : r.vale === "Não"
+              ? "bg-slate-800 text-slate-300 border-slate-700"
+              : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30";
+
+          return `
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
+              <div class="flex items-start justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-2.5 py-0.5 rounded-md font-mono font-bold text-sm">
+                    ${r.placa}
+                  </span>
+                  <span class="bg-slate-800 text-amber-300 border border-slate-700 px-2.5 py-0.5 rounded-md font-mono font-bold text-xs">
+                    Senha: ${r.senha}
+                  </span>
+                  <span class="text-xs px-2.5 py-0.5 rounded-md border font-semibold ${corVale}">
+                    Vale: ${r.vale}
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="imprimirRegistro('${r.id}')" title="Imprimir com assinatura"
+                          class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition cursor-pointer">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span>Imprimir</span>
+                  </button>
+                  <button type="button" onclick="editarRegistro('${r.id}')" title="Editar"
+                          class="text-slate-400 hover:text-amber-400 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
+                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="excluirRegistro('${r.id}')" title="Excluir"
+                          class="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-900/90 border border-slate-800/80 rounded-lg p-3 text-xs">
+                <div><span class="text-slate-400">Motorista:</span> <strong class="text-white">${r.motorista}</strong></div>
+                <div><span class="text-slate-400">Quem recebeu:</span> <strong class="text-white">${r.quemRecebeu}</strong></div>
+              </div>
+
+              <!-- PRODUTOS E QUANTIDADE -->
+              <div class="bg-slate-900/70 border border-slate-800/80 rounded-lg p-3 space-y-1.5">
+                <span class="block text-[10px] uppercase text-slate-400 font-bold">Produtos que voltaram</span>
+                <div class="space-y-1 text-xs">
+                  ${produtos
+                    .map(
+                      (p) => `
+                    <div class="flex items-center justify-between border-b border-slate-800/60 last:border-0 pb-1 last:pb-0">
+                      <span class="text-slate-200">${p.nome}</span>
+                      <span class="font-mono font-bold text-amber-300">Qtd: ${p.qtd}</span>
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <!-- CHECK-LIST DE OCORRÊNCIAS -->
+              <div class="bg-slate-900/70 border border-slate-800/80 rounded-lg p-3 space-y-2">
+                <span class="block text-[10px] uppercase text-slate-400 font-bold">Check-list</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                  ${checklist
+                    .map(
+                      (item, idx) => `
+                    <label class="flex items-center gap-2 cursor-pointer text-slate-200">
+                      <input type="checkbox" ${item.marcado ? "checked" : ""} onchange="alternarItemChecklistCard('${r.id}', ${idx})"
+                             class="rounded text-amber-500 focus:ring-0">
+                      <span class="${item.marcado ? "font-semibold text-amber-300" : "text-slate-400"}">${item.nome}</span>
+                    </label>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <span><strong class="text-slate-300">Data/Hora:</strong> ${formatarDataHora(r.dataHora)}</span>
+                ${r.obs ? `<span><strong class="text-slate-300">Obs:</strong> ${r.obs}</span>` : ""}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      if (window.lucide) window.lucide.createIcons();
     }
 
     function exportarExcel() {
-      if (medicoes.length === 0) {
-        alert('Não há medições registradas para exportar.');
+      if (registros.length === 0) {
+        alert("Não há registros para exportar.");
         return;
       }
 
-      const dados = medicoes.map(m => {
-        const st = avaliarStatus(m);
+      const dados = registros.map((r) => {
+        const checklist = normalizarChecklist(r.checklist);
+        const produtos = Array.isArray(r.produtos) ? r.produtos : [];
         return {
-          'Data e Hora': formatarDataHora(m.dataHora),
-          'Placa': m.placa,
-          'Doca / Local': m.local || '-',
-          'Regime': m.regime,
-          'Momento': m.momento,
-          'Painel Thermo King (°C)': m.tempTK,
-          'Termômetro (°C)': m.tempTermometro,
-          'Diferença (°C)': Number(Math.abs(m.tempTK - m.tempTermometro).toFixed(1)),
-          'Set Point (°C)': m.setPoint !== null ? m.setPoint : '',
-          'Status': st.texto,
-          'Conferente': m.conferente || '-',
-          'Observações': m.obs || ''
+          "Data e Hora": formatarDataHora(r.dataHora),
+          "Placa": r.placa,
+          "Motorista": r.motorista,
+          "Senha": r.senha,
+          "Quem Recebeu": r.quemRecebeu,
+          "Vai ser Vale": r.vale,
+          "Produtos e Quantidades": produtos.map((p) => `${p.nome} (Qtd: ${p.qtd})`).join(" | "),
+          "Check-list Marcado": checklist.filter((i) => i.marcado).map((i) => i.nome).join(" | "),
+          "Check-list Completo": checklist.map((i) => `${i.nome}: ${i.marcado ? "SIM" : "NAO"}`).join(" | "),
+          "Observações": r.obs || ""
         };
       });
 
       const ws = XLSX.utils.json_to_sheet(dados);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Medicoes_ThermoKing');
-      XLSX.writeFile(wb, `medicoes_thermoking_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.utils.book_append_sheet(wb, ws, "Checklist_Devolucoes");
+      XLSX.writeFile(wb, `checklist_devolucoes_${new Date().toISOString().slice(0, 10)}.xlsx`);
     }
 
-    function baixarBackupJSON() {
-      if (medicoes.length === 0) {
-        alert('Não há registros para gerar backup.');
-        return;
-      }
-      const blob = new Blob([JSON.stringify(medicoes, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `backup_thermoking_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      mostrarToast('Backup JSON baixado!');
-    }
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("inputDataHora").value = getAgoraISO();
+      preencherProdutosFormulario([]);
+      iniciarSistema();
 
-    function restaurarBackupJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const dados = JSON.parse(e.target.result);
-          if (!Array.isArray(dados)) throw new Error();
-          medicoes = dados;
-          salvarStorage();
-          renderizar();
-          mostrarToast(`${dados.length} registro(s) restaurado(s)!`);
-        } catch {
-          alert('Arquivo de backup inválido.');
-        }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
+      document.getElementById("btnAddProduto").addEventListener("click", () => adicionarLinhaProduto("", ""));
+      document.getElementById("btnSalvar").addEventListener("click", salvarRegistro);
+      document.getElementById("btnCancelarEdicao").addEventListener("click", limparFormulario);
+      document.getElementById("btnExportar").addEventListener("click", exportarExcel);
+      document.getElementById("campoBusca").addEventListener("input", renderizar);
+      document.getElementById("filtroVale").addEventListener("change", renderizar);
+
+      if (window.lucide) window.lucide.createIcons();
+    });
   </script>
 </body>
 </html>
