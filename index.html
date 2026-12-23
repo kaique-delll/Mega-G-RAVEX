@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Comunicação Conferente x Transporte</title>
+  <title>Comunicação Conferente x Transporte (Realtime DB)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -30,7 +30,7 @@
               Modo Local
             </span>
           </div>
-          <p class="text-[11px] text-slate-400">Painel de cargas por planilha, conferente, gelado/freezer e fila</p>
+          <p class="text-[11px] text-slate-400">Painel de cargas, conferente, gelado/freezer e fila em Realtime Database</p>
         </div>
       </div>
 
@@ -66,7 +66,7 @@
   <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-5">
 
     <div id="avisoConfig" class="hidden bg-slate-900 border border-amber-500/30 text-slate-300 text-xs px-4 py-2.5 rounded-xl">
-      Para sincronizar entre celular e computador em tempo real, cole suas chaves em <code class="bg-slate-800 text-amber-300 px-1 rounded">firebaseConfig</code> no código.
+      Preencha <code class="bg-slate-800 text-amber-300 px-1 rounded">apiKey</code> e <code class="bg-slate-800 text-amber-300 px-1 rounded">appId</code> em <code class="bg-slate-800 text-amber-300 px-1 rounded">firebaseConfig</code> para ativar o Realtime Database entre celular e PC.
     </div>
 
     <!-- PAINEL DE CARGAS -->
@@ -94,7 +94,7 @@
         <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
           <div class="relative flex-1 min-w-[210px] max-w-sm">
             <i data-lucide="search" class="w-4 h-4 text-amber-400 absolute left-3 top-2.5"></i>
-            <input id="pesquisaCarga" type="text" placeholder="Pesquisar carga (ex: 101, 4520, placa, conferente)..."
+            <input id="pesquisaCarga" type="text" placeholder="Pesquisar carga (ex: 101, placa, conferente)..."
                    class="w-full bg-slate-950 border border-amber-500/40 rounded-lg pl-9 pr-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
           </div>
 
@@ -259,23 +259,29 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc,
-      onSnapshot, query, orderBy, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+      getDatabase,
+      ref,
+      onValue,
+      push,
+      set,
+      update,
+      remove
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "SUA_API_KEY",
-      authDomain: "SEU_PROJETO.firebaseapp.com",
-      projectId: "SEU_PROJECT_ID",
-      storageBucket: "SEU_PROJETO.appspot.com",
+      authDomain: "coferente-transporte.firebaseapp.com",
+      databaseURL: "https://coferente-transporte-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "coferente-transporte",
+      storageBucket: "coferente-transporte.appspot.com",
       messagingSenderId: "SEU_SENDER_ID",
       appId: "SEU_APP_ID"
     };
 
-    const COLECAO = "fila_conferente_transporte";
-    const LOCAL_KEY = "fila_conferente_transporte_local_v4";
+    const CAMINHO_RTDB = "fila_conferente_transporte";
+    const LOCAL_KEY = "fila_conferente_transporte_rtdb_local_v1";
 
-    let db = null, firebaseAtivo = false, registros = [];
+    let db = null, rtdbAtivo = false, registros = [];
     let estadoConferido = "Sim", estadoGelado = "Não";
 
     function carregarLocal() {
@@ -294,18 +300,28 @@
         renderizar();
         return;
       }
+
       try {
         const app = initializeApp(firebaseConfig);
-        db = getFirestore(app);
-        firebaseAtivo = true;
-        const q = query(collection(db, COLECAO), orderBy("criadoEmMs", "desc"));
-        onSnapshot(q, (snapshot) => {
-          registros = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-          badge.textContent = "Online (Tempo Real)";
+        db = getDatabase(app);
+        rtdbAtivo = true;
+
+        const filaRef = ref(db, CAMINHO_RTDB);
+        onValue(filaRef, (snapshot) => {
+          const val = snapshot.val() || {};
+          registros = Object.entries(val)
+            .map(([id, item]) => ({ id, ...item }))
+            .sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0));
+
+          badge.textContent = "RTDB Online";
           badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold";
           renderizar();
+        }, (err) => {
+          badge.textContent = "Erro RTDB";
+          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold";
+          mostrarErro("Erro no Realtime Database: " + err.message);
         });
-      } catch {
+      } catch (err) {
         registros = carregarLocal();
         renderizar();
       }
@@ -436,9 +452,12 @@
         dataEnvio: new Date().toLocaleDateString("pt-BR")
       };
 
-      if (firebaseAtivo && db) {
-        if (editId) await updateDoc(doc(db, COLECAO, editId), dados);
-        else await addDoc(collection(db, COLECAO), { ...dados, status: "Aguardando Doca", criadoEmMs: Date.now(), criadoEm: serverTimestamp() });
+      if (rtdbAtivo && db) {
+        if (editId) {
+          await update(ref(db, `${CAMINHO_RTDB}/${editId}`), dados);
+        } else {
+          await push(ref(db, CAMINHO_RTDB), { ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
+        }
       } else {
         if (editId) registros = registros.map((r) => (r.id === editId ? { ...r, ...dados } : r));
         else registros.unshift({ id: Date.now().toString(), ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
@@ -449,13 +468,9 @@
       trocarAba("painel");
     }
 
-    // Normaliza cabeçalho removendo acentos e pontuação
     function limparTextoColuna(s) {
-      return String(s || "")
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     }
-
     function pegarValor(objNorm, aliases) {
       for (const a of aliases) {
         const key = limparTextoColuna(a);
@@ -463,34 +478,23 @@
       }
       return "";
     }
-
     function parseBoolSim(valor) {
-      const s = limparTextoColuna(valor);
-      return ["sim", "s", "yes", "y", "true", "1", "ok", "x"].includes(s);
+      return ["sim", "s", "yes", "y", "true", "1", "ok", "x"].includes(limparTextoColuna(valor));
     }
 
     function lerLinhasPlanilha(workbook) {
       for (const nomeAba of workbook.SheetNames) {
-        const sheet = workbook.Sheets[nomeAba];
-        const matriz = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        const matriz = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], { header: 1, defval: "" });
         if (!matriz.length) continue;
-
         const palavrasChave = ["carga", "placa", "carro", "veiculo", "conferente", "doca", "romaneio", "pedido", "gelado", "freezer"];
-        let melhorLinha = 0;
-        let melhorPontuacao = 0;
-
+        let melhorLinha = 0, melhorPontuacao = 0;
         for (let i = 0; i < Math.min(matriz.length, 10); i++) {
           const cols = matriz[i].map(limparTextoColuna).filter(Boolean);
           const pontos = cols.filter((c) => palavrasChave.some((p) => c.includes(p))).length;
-          if (pontos > melhorPontuacao) {
-            melhorPontuacao = pontos;
-            melhorLinha = i;
-          }
+          if (pontos > melhorPontuacao) { melhorPontuacao = pontos; melhorLinha = i; }
         }
-
         const cabecalhos = matriz[melhorLinha].map((h, idx) => limparTextoColuna(h) || `col_${idx}`);
         const linhas = [];
-
         for (let r = melhorLinha + 1; r < matriz.length; r++) {
           const linha = matriz[r];
           if (!linha || linha.every((c) => String(c || "").trim() === "")) continue;
@@ -498,7 +502,6 @@
           cabecalhos.forEach((col, cIdx) => { obj[col] = linha[cIdx] ?? ""; });
           linhas.push(obj);
         }
-
         if (linhas.length > 0) return { linhas, cabecalhos };
       }
       return { linhas: [], cabecalhos: [] };
@@ -507,21 +510,16 @@
     async function importarPlanilha(file) {
       try {
         let workbook;
-        const nomeLower = file.name.toLowerCase();
-        if (nomeLower.endsWith(".csv")) {
+        if (file.name.toLowerCase().endsWith(".csv")) {
           const texto = await file.text();
           const sep = (texto.split("\n")[0].match(/;/g) || []).length >= (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
           workbook = XLSX.read(texto, { type: "string", FS: sep });
         } else {
-          const buffer = await file.arrayBuffer();
-          workbook = XLSX.read(buffer, { type: "array" });
+          workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
         }
 
         const { linhas, cabecalhos } = lerLinhasPlanilha(workbook);
-        if (!linhas.length) {
-          alert("Não encontrei linhas de dados na planilha.");
-          return;
-        }
+        if (!linhas.length) return alert("Não encontrei linhas de dados na planilha.");
 
         const novos = linhas.map((row, idx) => {
           const carga = String(pegarValor(row, ["carga", "n carga", "no carga", "numero carga", "cod carga", "codigo carga", "romaneio", "pedido"])).trim();
@@ -535,14 +533,13 @@
           const falta = parseBoolSim(pegarValor(row, ["falta", "faltas"]));
           const produtoTrocado = parseBoolSim(pegarValor(row, ["produto trocado", "trocado", "troca"]));
           const obs = String(pegarValor(row, ["obs", "observacao", "observacoes", "motivo", "descricao"])).trim();
-
           if (!carga && !placa) return null;
 
           const conferido = ["nao", "n", "0", "pendente", "false"].includes(limparTextoColuna(confRaw)) ? "Não" : "Sim";
           const temGelado = parseBoolSim(geladoRaw) || qtdGelado > 0 ? "Sim" : "Não";
 
           return {
-            id: Date.now().toString() + "_" + idx + "_" + Math.random().toString(36).slice(2, 5),
+            id: Date.now().toString() + "_" + idx,
             carga: carga || "S/N", placa: placa || "S/PLACA", doca, conferente,
             conferido, temGelado, qtdGelado: temGelado === "Sim" ? qtdGelado : 0,
             avaria, falta, produtoTrocado, obs,
@@ -553,15 +550,12 @@
           };
         }).filter(Boolean);
 
-        if (!novos.length) {
-          alert("Planilha lida, mas não achei colunas de Carga ou Placa.\nColunas encontradas: " + cabecalhos.join(", "));
-          return;
-        }
+        if (!novos.length) return alert("Colunas encontradas: " + cabecalhos.join(", "));
 
-        if (firebaseAtivo && db) {
+        if (rtdbAtivo && db) {
           for (const item of novos) {
             const { id, ...payload } = item;
-            await addDoc(collection(db, COLECAO), { ...payload, criadoEm: serverTimestamp() });
+            await push(ref(db, CAMINHO_RTDB), payload);
           }
         } else {
           registros = [...novos, ...registros];
@@ -588,26 +582,21 @@
     }
 
     window.mudarStatus = async function (id, novoStatus) {
-      if (firebaseAtivo && db) await updateDoc(doc(db, COLECAO, id), { status: novoStatus });
+      if (rtdbAtivo && db) await update(ref(db, `${CAMINHO_RTDB}/${id}`), { status: novoStatus });
       else { registros = registros.map((r) => (r.id === id ? { ...r, status: novoStatus } : r)); salvarLocal(); renderizar(); }
       mostrarToast(`Status: ${novoStatus}`);
     };
 
     window.excluirRegistro = async function (id) {
       if (!confirm("Remover esta carga?")) return;
-      if (firebaseAtivo && db) await deleteDoc(doc(db, COLECAO, id));
+      if (rtdbAtivo && db) await remove(ref(db, `${CAMINHO_RTDB}/${id}`));
       else { registros = registros.filter((r) => r.id !== id); salvarLocal(); renderizar(); }
     };
 
     async function limparTudo() {
       if (!registros.length || !confirm("Apagar todas as cargas do painel?")) return;
-      if (firebaseAtivo && db) {
-        for (const r of registros) await deleteDoc(doc(db, COLECAO, r.id));
-      } else {
-        registros = [];
-        salvarLocal();
-        renderizar();
-      }
+      if (rtdbAtivo && db) await set(ref(db, CAMINHO_RTDB), null);
+      else { registros = []; salvarLocal(); renderizar(); }
       mostrarToast("Painel limpo.");
     }
 
