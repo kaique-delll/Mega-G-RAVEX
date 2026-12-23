@@ -46,7 +46,6 @@
           <span>Modelo .xlsx</span>
         </button>
 
-        <!-- TROCA RÁPIDA DE TELA -->
         <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-xl">
           <button type="button" id="tabPainel" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white cursor-pointer">
             Painel de Cargas
@@ -66,14 +65,11 @@
 
   <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-5">
 
-    <!-- AVISO FIREBASE -->
     <div id="avisoConfig" class="hidden bg-slate-900 border border-amber-500/30 text-slate-300 text-xs px-4 py-2.5 rounded-xl">
       Para sincronizar entre celular e computador em tempo real, cole suas chaves em <code class="bg-slate-800 text-amber-300 px-1 rounded">firebaseConfig</code> no código.
     </div>
 
-    <!-- =================================================================== -->
-    <!-- TELA 0: PAINEL DE CARGAS (DA PLANILHA)                              -->
-    <!-- =================================================================== -->
+    <!-- PAINEL DE CARGAS -->
     <section id="telaPainel" class="space-y-4">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
@@ -115,18 +111,21 @@
           </select>
         </div>
 
-        <button type="button" id="btnIrNovaCarga" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer transition">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span>Nova Carga</span>
-        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnLimparCargas" class="bg-slate-800 hover:bg-rose-950/60 text-rose-300 border border-slate-700 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer transition">
+            Limpar Tudo
+          </button>
+          <button type="button" id="btnIrNovaCarga" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nova Carga</span>
+          </button>
+        </div>
       </div>
 
       <div id="gridPainelCargas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- TELA 1: CONFERENTE (LANÇAMENTO / RESPOSTA RÁPIDA)                   -->
-    <!-- =================================================================== -->
+    <!-- CONFERENTE -->
     <section id="telaConferente" class="hidden max-w-2xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
       <div class="border-b border-slate-800 pb-3 flex items-center justify-between gap-2">
         <div>
@@ -163,7 +162,6 @@
         </div>
       </div>
 
-      <!-- PERGUNTA 1: ESTÁ CONFERIDO? -->
       <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
         <span class="block text-sm font-bold text-white">1. A carga já está conferida?</span>
         <div class="grid grid-cols-2 gap-3">
@@ -176,7 +174,6 @@
         </div>
       </div>
 
-      <!-- PERGUNTA 2: TEM GELADO PARA O FREEZER? -->
       <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
         <span class="block text-sm font-bold text-white">2. Tem gelado para colocar no freezer?</span>
         <div class="grid grid-cols-2 gap-3">
@@ -194,7 +191,6 @@
         </div>
       </div>
 
-      <!-- PERGUNTA 3: TEM AVARIA, FALTA OU PRODUTO TROCADO? -->
       <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
         <span class="block text-sm font-bold text-white">3. Tem alguma ocorrência? (marque se tiver)</span>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -223,9 +219,7 @@
       </button>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- TELA 2: TRANSPORTE (FILA EM TEMPO REAL)                             -->
-    <!-- =================================================================== -->
+    <!-- FILA TRANSPORTE -->
     <section id="telaTransporte" class="hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="flex items-center gap-2 flex-wrap">
@@ -265,21 +259,10 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
-      getFirestore,
-      collection,
-      addDoc,
-      updateDoc,
-      deleteDoc,
-      doc,
-      onSnapshot,
-      query,
-      orderBy,
-      serverTimestamp
+      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc,
+      onSnapshot, query, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    // =========================================================================
-    // COLE SUAS CHAVES DO FIREBASE AQUI PARA SINCRONIZAR EM TEMPO REAL
-    // =========================================================================
     const firebaseConfig = {
       apiKey: "SUA_API_KEY",
       authDomain: "SEU_PROJETO.firebaseapp.com",
@@ -290,32 +273,20 @@
     };
 
     const COLECAO = "fila_conferente_transporte";
-    const LOCAL_KEY = "fila_conferente_transporte_local_v3";
+    const LOCAL_KEY = "fila_conferente_transporte_local_v4";
 
-    let db = null;
-    let firebaseAtivo = false;
-    let registros = [];
-
-    let estadoConferido = "Sim";
-    let estadoGelado = "Não";
+    let db = null, firebaseAtivo = false, registros = [];
+    let estadoConferido = "Sim", estadoGelado = "Não";
 
     function carregarLocal() {
-      try {
-        return JSON.parse(localStorage.getItem(LOCAL_KEY)) || [];
-      } catch {
-        return [];
-      }
+      try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch { return []; }
     }
-
     function salvarLocal() {
-      try {
-        localStorage.setItem(LOCAL_KEY, JSON.stringify(registros));
-      } catch {}
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(registros)); } catch {}
     }
 
     function iniciarSistema() {
       const badge = document.getElementById("badgeFirebase");
-
       if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "SUA_API_KEY") {
         document.getElementById("avisoConfig").classList.remove("hidden");
         badge.textContent = "Salvo no Navegador";
@@ -323,27 +294,17 @@
         renderizar();
         return;
       }
-
       try {
         const app = initializeApp(firebaseConfig);
         db = getFirestore(app);
         firebaseAtivo = true;
-
         const q = query(collection(db, COLECAO), orderBy("criadoEmMs", "desc"));
-        onSnapshot(
-          q,
-          (snapshot) => {
-            registros = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-            badge.textContent = "Online (Tempo Real)";
-            badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold";
-            renderizar();
-          },
-          (error) => {
-            badge.textContent = "Erro Firebase";
-            badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold";
-            mostrarErro("Erro no Firestore: " + error.message);
-          }
-        );
+        onSnapshot(q, (snapshot) => {
+          registros = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          badge.textContent = "Online (Tempo Real)";
+          badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold";
+          renderizar();
+        });
       } catch {
         registros = carregarLocal();
         renderizar();
@@ -361,41 +322,24 @@
 
     function mostrarErro(msg) {
       const el = document.getElementById("erroForm");
-      if (!msg) {
-        el.classList.add("hidden");
-        el.textContent = "";
-        return;
-      }
-      el.textContent = msg;
-      el.classList.remove("hidden");
+      el.textContent = msg || "";
+      el.classList.toggle("hidden", !msg);
     }
 
     function trocarAba(aba) {
-      const tPainel = document.getElementById("telaPainel");
-      const tConf = document.getElementById("telaConferente");
-      const tTransp = document.getElementById("telaTransporte");
-
-      const bPainel = document.getElementById("tabPainel");
-      const bConf = document.getElementById("tabConferente");
-      const bTransp = document.getElementById("tabTransporte");
-
-      tPainel.classList.add("hidden");
-      tConf.classList.add("hidden");
-      tTransp.classList.add("hidden");
-
-      bPainel.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer";
-      bConf.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer";
-      bTransp.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer";
-
+      ["telaPainel", "telaConferente", "telaTransporte"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+      ["tabPainel", "tabConferente", "tabTransporte"].forEach((id) => {
+        document.getElementById(id).className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer";
+      });
       if (aba === "painel") {
-        tPainel.classList.remove("hidden");
-        bPainel.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white cursor-pointer";
+        document.getElementById("telaPainel").classList.remove("hidden");
+        document.getElementById("tabPainel").className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white cursor-pointer";
       } else if (aba === "conferente") {
-        tConf.classList.remove("hidden");
-        bConf.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white cursor-pointer";
+        document.getElementById("telaConferente").classList.remove("hidden");
+        document.getElementById("tabConferente").className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white cursor-pointer";
       } else {
-        tTransp.classList.remove("hidden");
-        bTransp.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white cursor-pointer";
+        document.getElementById("telaTransporte").classList.remove("hidden");
+        document.getElementById("tabTransporte").className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white cursor-pointer";
       }
       renderizar();
     }
@@ -404,13 +348,10 @@
       estadoConferido = valor;
       document.querySelectorAll(".btn-conferido").forEach((btn) => {
         const ativo = btn.dataset.conferido === valor;
-        if (ativo && valor === "Sim") {
-          btn.className = "btn-conferido py-3 rounded-xl border text-sm font-bold transition cursor-pointer bg-emerald-600 border-emerald-500 text-white";
-        } else if (ativo && valor === "Não") {
-          btn.className = "btn-conferido py-3 rounded-xl border text-sm font-bold transition cursor-pointer bg-amber-600 border-amber-500 text-white";
-        } else {
-          btn.className = "btn-conferido py-3 rounded-xl border text-sm font-bold transition cursor-pointer bg-slate-900 border-slate-700 text-slate-300";
-        }
+        btn.className = "btn-conferido py-3 rounded-xl border text-sm font-bold transition cursor-pointer " + (
+          ativo ? (valor === "Sim" ? "bg-emerald-600 border-emerald-500 text-white" : "bg-amber-600 border-amber-500 text-white")
+                : "bg-slate-900 border-slate-700 text-slate-300"
+        );
       });
     }
 
@@ -419,15 +360,11 @@
       const box = document.getElementById("boxQtdGelado");
       document.querySelectorAll(".btn-gelado").forEach((btn) => {
         const ativo = btn.dataset.gelado === valor;
-        if (ativo && valor === "Sim") {
-          btn.className = "btn-gelado py-3 rounded-xl border text-sm font-bold transition cursor-pointer bg-cyan-600 border-cyan-500 text-white";
-        } else if (ativo && valor === "Não") {
-          btn.className = "btn-gelado py-3 rounded-xl border text-sm font-bold transition cursor-pointer bg-slate-700 border-slate-600 text-white";
-        } else {
-          btn.className = "btn-gelado py-3 rounded-xl border text-sm font-bold transition cursor-pointer bg-slate-900 border-slate-700 text-slate-300";
-        }
+        btn.className = "btn-gelado py-3 rounded-xl border text-sm font-bold transition cursor-pointer " + (
+          ativo ? (valor === "Sim" ? "bg-cyan-600 border-cyan-500 text-white" : "bg-slate-700 border-slate-600 text-white")
+                : "bg-slate-900 border-slate-700 text-slate-300"
+        );
       });
-
       if (valor === "Sim") {
         box.classList.remove("hidden");
         if (qtdInicial !== "") document.getElementById("inputQtdGelado").value = qtdInicial;
@@ -438,16 +375,10 @@
     }
 
     function limparFormulario() {
-      document.getElementById("editId").value = "";
-      document.getElementById("inputCarga").value = "";
-      document.getElementById("inputPlaca").value = "";
-      document.getElementById("inputDoca").value = "";
-      document.getElementById("inputConferente").value = "";
-      document.getElementById("inputQtdGelado").value = "";
-      document.getElementById("chkAvaria").checked = false;
-      document.getElementById("chkFalta").checked = false;
-      document.getElementById("chkTrocado").checked = false;
-      document.getElementById("inputObs").value = "";
+      ["editId", "inputCarga", "inputPlaca", "inputDoca", "inputConferente", "inputQtdGelado", "inputObs"].forEach((id) => {
+        document.getElementById(id).value = "";
+      });
+      ["chkAvaria", "chkFalta", "chkTrocado"].forEach((id) => { document.getElementById(id).checked = false; });
       document.getElementById("tituloForm").textContent = "Liberar Carro / Carga";
       document.getElementById("textoBtnEnviar").textContent = "Enviar para o Transporte";
       atualizarBotoesConferido("Sim");
@@ -458,7 +389,6 @@
     window.responderCarga = function (id) {
       const reg = registros.find((r) => r.id === id);
       if (!reg) return;
-
       document.getElementById("editId").value = reg.id;
       document.getElementById("inputCarga").value = reg.carga || "";
       document.getElementById("inputPlaca").value = reg.placa || "";
@@ -470,16 +400,14 @@
       document.getElementById("inputObs").value = reg.obs || "";
       document.getElementById("tituloForm").textContent = `Conferir Carga ${reg.carga || reg.placa}`;
       document.getElementById("textoBtnEnviar").textContent = "Salvar Conferência e Avisar Transporte";
-
       atualizarBotoesConferido(reg.conferido === "Não" ? "Não" : "Sim");
       atualizarBotoesGelado(reg.temGelado === "Sim" ? "Sim" : "Não", reg.qtdGelado || "");
-
       trocarAba("conferente");
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    window.irParaFila = function (placaOuCarga) {
-      document.getElementById("campoBusca").value = placaOuCarga || "";
+    window.irParaFila = function (termo) {
+      document.getElementById("campoBusca").value = termo || "";
       trocarAba("transporte");
     };
 
@@ -490,153 +418,143 @@
       const placa = document.getElementById("inputPlaca").value.toUpperCase().trim();
       const doca = document.getElementById("inputDoca").value.trim();
       const conferente = document.getElementById("inputConferente").value.trim();
-      const qtdGeladoRaw = document.getElementById("inputQtdGelado").value.trim();
-      const qtdGelado = estadoGelado === "Sim" ? Number(qtdGeladoRaw) : 0;
+      const qtdGelado = estadoGelado === "Sim" ? Number(document.getElementById("inputQtdGelado").value.trim()) : 0;
       const avaria = document.getElementById("chkAvaria").checked;
       const falta = document.getElementById("chkFalta").checked;
       const produtoTrocado = document.getElementById("chkTrocado").checked;
       const obs = document.getElementById("inputObs").value.trim();
 
-      if (!carga && !placa) {
-        mostrarErro("Informe o número da carga ou a placa do carro.");
-        document.getElementById("inputCarga").focus();
-        return;
-      }
-      if (!conferente) {
-        mostrarErro("Informe o nome do conferente.");
-        document.getElementById("inputConferente").focus();
-        return;
-      }
-      if (estadoGelado === "Sim" && (!qtdGelado || qtdGelado <= 0)) {
-        mostrarErro("Informe a quantidade de volumes de gelado para o freezer.");
-        document.getElementById("inputQtdGelado").focus();
-        return;
-      }
-
-      const btn = document.getElementById("btnEnviar");
-      btn.disabled = true;
-      btn.classList.add("opacity-60");
+      if (!carga && !placa) return mostrarErro("Informe o número da carga ou a placa.");
+      if (!conferente) return mostrarErro("Informe o nome do conferente.");
+      if (estadoGelado === "Sim" && (!qtdGelado || qtdGelado <= 0)) return mostrarErro("Informe a quantidade de gelado.");
 
       const dados = {
-        carga: carga || "S/N",
-        placa: placa || "S/PLACA",
-        doca,
-        conferente,
-        conferido: estadoConferido,
-        temGelado: estadoGelado,
-        qtdGelado,
-        avaria,
-        falta,
-        produtoTrocado,
-        obs,
+        carga: carga || "S/N", placa: placa || "S/PLACA", doca, conferente,
+        conferido: estadoConferido, temGelado: estadoGelado, qtdGelado,
+        avaria, falta, produtoTrocado, obs,
         horaEnvio: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
         dataEnvio: new Date().toLocaleDateString("pt-BR")
       };
 
-      try {
-        if (firebaseAtivo && db) {
-          if (editId) {
-            await updateDoc(doc(db, COLECAO, editId), dados);
-          } else {
-            await addDoc(collection(db, COLECAO), {
-              ...dados,
-              status: "Aguardando Doca",
-              criadoEmMs: Date.now(),
-              criadoEm: serverTimestamp()
-            });
-          }
-        } else {
-          if (editId) {
-            registros = registros.map((r) => (r.id === editId ? { ...r, ...dados } : r));
-          } else {
-            registros.unshift({
-              id: Date.now().toString() + "_" + Math.random().toString(36).slice(2, 6),
-              ...dados,
-              status: "Aguardando Doca",
-              criadoEmMs: Date.now()
-            });
-          }
-          salvarLocal();
-        }
-        mostrarToast(editId ? `Carga ${dados.carga} atualizada!` : `Carga ${dados.carga} enviada para o Transporte!`);
-        limparFormulario();
-        trocarAba("painel");
-      } catch (err) {
-        mostrarErro("Erro ao enviar: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.classList.remove("opacity-60");
+      if (firebaseAtivo && db) {
+        if (editId) await updateDoc(doc(db, COLECAO, editId), dados);
+        else await addDoc(collection(db, COLECAO), { ...dados, status: "Aguardando Doca", criadoEmMs: Date.now(), criadoEm: serverTimestamp() });
+      } else {
+        if (editId) registros = registros.map((r) => (r.id === editId ? { ...r, ...dados } : r));
+        else registros.unshift({ id: Date.now().toString(), ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
+        salvarLocal();
       }
+      mostrarToast("Salvo com sucesso!");
+      limparFormulario();
+      trocarAba("painel");
     }
 
-    function normalizarChave(obj, aliases) {
-      const chaves = Object.keys(obj);
-      for (const alias of aliases) {
-        const encontrada = chaves.find((k) => k.trim().toLowerCase() === alias.toLowerCase());
-        if (encontrada !== undefined) return obj[encontrada];
+    // Normaliza cabeçalho removendo acentos e pontuação
+    function limparTextoColuna(s) {
+      return String(s || "")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    }
+
+    function pegarValor(objNorm, aliases) {
+      for (const a of aliases) {
+        const key = limparTextoColuna(a);
+        if (objNorm[key] !== undefined && String(objNorm[key]).trim() !== "") return objNorm[key];
       }
       return "";
     }
 
     function parseBoolSim(valor) {
-      const s = String(valor || "").trim().toLowerCase();
+      const s = limparTextoColuna(valor);
       return ["sim", "s", "yes", "y", "true", "1", "ok", "x"].includes(s);
+    }
+
+    function lerLinhasPlanilha(workbook) {
+      for (const nomeAba of workbook.SheetNames) {
+        const sheet = workbook.Sheets[nomeAba];
+        const matriz = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        if (!matriz.length) continue;
+
+        const palavrasChave = ["carga", "placa", "carro", "veiculo", "conferente", "doca", "romaneio", "pedido", "gelado", "freezer"];
+        let melhorLinha = 0;
+        let melhorPontuacao = 0;
+
+        for (let i = 0; i < Math.min(matriz.length, 10); i++) {
+          const cols = matriz[i].map(limparTextoColuna).filter(Boolean);
+          const pontos = cols.filter((c) => palavrasChave.some((p) => c.includes(p))).length;
+          if (pontos > melhorPontuacao) {
+            melhorPontuacao = pontos;
+            melhorLinha = i;
+          }
+        }
+
+        const cabecalhos = matriz[melhorLinha].map((h, idx) => limparTextoColuna(h) || `col_${idx}`);
+        const linhas = [];
+
+        for (let r = melhorLinha + 1; r < matriz.length; r++) {
+          const linha = matriz[r];
+          if (!linha || linha.every((c) => String(c || "").trim() === "")) continue;
+          const obj = {};
+          cabecalhos.forEach((col, cIdx) => { obj[col] = linha[cIdx] ?? ""; });
+          linhas.push(obj);
+        }
+
+        if (linhas.length > 0) return { linhas, cabecalhos };
+      }
+      return { linhas: [], cabecalhos: [] };
     }
 
     async function importarPlanilha(file) {
       try {
-        const buffer = await file.arrayBuffer();
-        const workbook = XLSX.read(buffer, { type: "array" });
-        const primeiraAba = workbook.SheetNames[0];
-        const linhas = XLSX.utils.sheet_to_json(workbook.Sheets[primeiraAba], { defval: "" });
+        let workbook;
+        const nomeLower = file.name.toLowerCase();
+        if (nomeLower.endsWith(".csv")) {
+          const texto = await file.text();
+          const sep = (texto.split("\n")[0].match(/;/g) || []).length >= (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+          workbook = XLSX.read(texto, { type: "string", FS: sep });
+        } else {
+          const buffer = await file.arrayBuffer();
+          workbook = XLSX.read(buffer, { type: "array" });
+        }
 
+        const { linhas, cabecalhos } = lerLinhasPlanilha(workbook);
         if (!linhas.length) {
-          alert("A planilha está vazia.");
+          alert("Não encontrei linhas de dados na planilha.");
           return;
         }
 
-        const novos = linhas
-          .map((row, idx) => {
-            const carga = String(normalizarChave(row, ["carga", "n carga", "nº carga", "numero carga", "número carga", "pedido", "romaneio"])).trim();
-            const placa = String(normalizarChave(row, ["placa", "carro", "veiculo", "veículo"])).toUpperCase().trim();
-            const doca = String(normalizarChave(row, ["doca", "box", "rota"])).trim();
-            const conferente = String(normalizarChave(row, ["conferente", "responsavel", "responsável", "usuario", "usuário", "nome"])).trim() || "A definir";
-            const confRaw = String(normalizarChave(row, ["conferido", "esta conferido", "está conferido", "status conf"])).trim();
-            const geladoRaw = String(normalizarChave(row, ["gelado", "freezer", "tem gelado", "refrigerado"])).trim();
-            const qtdGelado = Number(normalizarChave(row, ["qtd gelado", "qtd_gelado", "quantidade gelado", "volumes gelado", "freezer qtd"])) || 0;
-            const avaria = parseBoolSim(normalizarChave(row, ["avaria", "avarias"]));
-            const falta = parseBoolSim(normalizarChave(row, ["falta", "faltas"]));
-            const produtoTrocado = parseBoolSim(normalizarChave(row, ["produto trocado", "produto_trocado", "trocado", "troca"]));
-            const obs = String(normalizarChave(row, ["obs", "observacao", "observação", "observacoes", "observações"])).trim();
+        const novos = linhas.map((row, idx) => {
+          const carga = String(pegarValor(row, ["carga", "n carga", "no carga", "numero carga", "cod carga", "codigo carga", "romaneio", "pedido"])).trim();
+          const placa = String(pegarValor(row, ["placa", "carro", "veiculo", "cavalo", "frota"])).toUpperCase().trim();
+          const doca = String(pegarValor(row, ["doca", "box", "rota", "baia"])).trim();
+          const conferente = String(pegarValor(row, ["conferente", "responsavel", "conf", "usuario", "nome", "operador"])).trim() || "A definir";
+          const confRaw = String(pegarValor(row, ["conferido", "esta conferido", "status conf", "conf status"])).trim();
+          const geladoRaw = String(pegarValor(row, ["gelado", "freezer", "tem gelado", "refrigerado", "frio"])).trim();
+          const qtdGelado = Number(String(pegarValor(row, ["qtd gelado", "quantidade gelado", "volumes gelado", "freezer qtd", "qtd freezer"])).replace(",", ".")) || 0;
+          const avaria = parseBoolSim(pegarValor(row, ["avaria", "avarias"]));
+          const falta = parseBoolSim(pegarValor(row, ["falta", "faltas"]));
+          const produtoTrocado = parseBoolSim(pegarValor(row, ["produto trocado", "trocado", "troca"]));
+          const obs = String(pegarValor(row, ["obs", "observacao", "observacoes", "motivo", "descricao"])).trim();
 
-            if (!carga && !placa) return null;
+          if (!carga && !placa) return null;
 
-            const conferido = ["nao", "não", "n", "0", "pendente", "false"].includes(confRaw.toLowerCase()) ? "Não" : "Sim";
-            const temGelado = parseBoolSim(geladoRaw) || qtdGelado > 0 ? "Sim" : "Não";
+          const conferido = ["nao", "n", "0", "pendente", "false"].includes(limparTextoColuna(confRaw)) ? "Não" : "Sim";
+          const temGelado = parseBoolSim(geladoRaw) || qtdGelado > 0 ? "Sim" : "Não";
 
-            return {
-              id: Date.now().toString() + "_" + idx + "_" + Math.random().toString(36).slice(2, 5),
-              carga: carga || "S/N",
-              placa: placa || "S/PLACA",
-              doca,
-              conferente,
-              conferido,
-              temGelado,
-              qtdGelado: temGelado === "Sim" ? qtdGelado : 0,
-              avaria,
-              falta,
-              produtoTrocado,
-              obs,
-              status: "Aguardando Doca",
-              horaEnvio: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-              dataEnvio: new Date().toLocaleDateString("pt-BR"),
-              criadoEmMs: Date.now() - idx
-            };
-          })
-          .filter(Boolean);
+          return {
+            id: Date.now().toString() + "_" + idx + "_" + Math.random().toString(36).slice(2, 5),
+            carga: carga || "S/N", placa: placa || "S/PLACA", doca, conferente,
+            conferido, temGelado, qtdGelado: temGelado === "Sim" ? qtdGelado : 0,
+            avaria, falta, produtoTrocado, obs,
+            status: "Aguardando Doca",
+            horaEnvio: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+            dataEnvio: new Date().toLocaleDateString("pt-BR"),
+            criadoEmMs: Date.now() - idx
+          };
+        }).filter(Boolean);
 
         if (!novos.length) {
-          alert("Nenhuma linha com Carga ou Placa encontrada na planilha.");
+          alert("Planilha lida, mas não achei colunas de Carga ou Placa.\nColunas encontradas: " + cabecalhos.join(", "));
           return;
         }
 
@@ -651,7 +569,7 @@
           renderizar();
         }
 
-        mostrarToast(`${novos.length} carga(s) importada(s) para o painel!`);
+        mostrarToast(`${novos.length} carga(s) importada(s)!`);
         trocarAba("painel");
       } catch (err) {
         alert("Erro ao ler planilha: " + err.message);
@@ -660,32 +578,8 @@
 
     function baixarModeloPlanilha() {
       const exemplo = [
-        {
-          Carga: "101",
-          Placa: "ABC-1D23",
-          Doca: "Doca 01",
-          Conferente: "João",
-          Conferido: "Não",
-          Gelado: "Sim",
-          Qtd_Gelado: 6,
-          Avaria: "Não",
-          Falta: "Não",
-          Produto_Trocado: "Não",
-          Observacao: "Prioridade manhã"
-        },
-        {
-          Carga: "102",
-          Placa: "DEF-4G56",
-          Doca: "Doca 03",
-          Conferente: "Maria",
-          Conferido: "Sim",
-          Gelado: "Não",
-          Qtd_Gelado: 0,
-          Avaria: "Sim",
-          Falta: "Não",
-          Produto_Trocado: "Não",
-          Observacao: "1 caixa amassada"
-        }
+        { Carga: "101", Placa: "ABC-1D23", Doca: "Doca 01", Conferente: "João", Conferido: "Não", Gelado: "Sim", Qtd_Gelado: 6, Avaria: "Não", Falta: "Não", Produto_Trocado: "Não", Observacao: "Prioridade" },
+        { Carga: "102", Placa: "DEF-4G56", Doca: "Doca 03", Conferente: "Maria", Conferido: "Sim", Gelado: "Não", Qtd_Gelado: 0, Avaria: "Sim", Falta: "Não", Produto_Trocado: "Não", Observacao: "1 cx amassada" }
       ];
       const ws = XLSX.utils.json_to_sheet(exemplo);
       const wb = XLSX.utils.book_new();
@@ -694,44 +588,34 @@
     }
 
     window.mudarStatus = async function (id, novoStatus) {
-      try {
-        if (firebaseAtivo && db) {
-          await updateDoc(doc(db, COLECAO, id), { status: novoStatus });
-        } else {
-          registros = registros.map((r) => (r.id === id ? { ...r, status: novoStatus } : r));
-          salvarLocal();
-          renderizar();
-        }
-        mostrarToast(`Status: ${novoStatus}`);
-      } catch (err) {
-        mostrarErro("Erro ao atualizar: " + err.message);
-      }
+      if (firebaseAtivo && db) await updateDoc(doc(db, COLECAO, id), { status: novoStatus });
+      else { registros = registros.map((r) => (r.id === id ? { ...r, status: novoStatus } : r)); salvarLocal(); renderizar(); }
+      mostrarToast(`Status: ${novoStatus}`);
     };
 
     window.excluirRegistro = async function (id) {
       if (!confirm("Remover esta carga?")) return;
-      try {
-        if (firebaseAtivo && db) {
-          await deleteDoc(doc(db, COLECAO, id));
-        } else {
-          registros = registros.filter((r) => r.id !== id);
-          salvarLocal();
-          renderizar();
-        }
-      } catch (err) {
-        mostrarErro("Erro ao excluir: " + err.message);
-      }
+      if (firebaseAtivo && db) await deleteDoc(doc(db, COLECAO, id));
+      else { registros = registros.filter((r) => r.id !== id); salvarLocal(); renderizar(); }
     };
 
-    function atualizarFiltrosConferente() {
-      const nomes = Array.from(
-        new Set(registros.map((r) => (r.conferente || "").trim()).filter(Boolean))
-      ).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    async function limparTudo() {
+      if (!registros.length || !confirm("Apagar todas as cargas do painel?")) return;
+      if (firebaseAtivo && db) {
+        for (const r of registros) await deleteDoc(doc(db, COLECAO, r.id));
+      } else {
+        registros = [];
+        salvarLocal();
+        renderizar();
+      }
+      mostrarToast("Painel limpo.");
+    }
 
+    function atualizarFiltrosConferente() {
+      const nomes = Array.from(new Set(registros.map((r) => (r.conferente || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
       [document.getElementById("painelFiltroConferente"), document.getElementById("filtroConferente")].forEach((sel) => {
         const atual = sel.value;
-        sel.innerHTML = `<option value="todos">Conferente: Todos</option>` +
-          nomes.map((n) => `<option value="${n.replace(/"/g, "&quot;")}">${n}</option>`).join("");
+        sel.innerHTML = `<option value="todos">Conferente: Todos</option>` + nomes.map((n) => `<option value="${n.replace(/"/g, "&quot;")}">${n}</option>`).join("");
         if (nomes.includes(atual)) sel.value = atual;
       });
     }
@@ -739,13 +623,11 @@
     function renderizarPainelCargas() {
       const total = registros.length;
       const conferidas = registros.filter((r) => r.conferido === "Sim").length;
-      const pendentes = total - conferidas;
       const gelados = registros.filter((r) => r.temGelado === "Sim").length;
-
       document.getElementById("badgeCargas").textContent = total;
       document.getElementById("painelTotal").textContent = total;
       document.getElementById("painelConferidas").textContent = conferidas;
-      document.getElementById("painelPendentes").textContent = pendentes;
+      document.getElementById("painelPendentes").textContent = total - conferidas;
       document.getElementById("painelGelado").textContent = gelados;
 
       const termo = document.getElementById("pesquisaCarga").value.trim().toLowerCase();
@@ -753,81 +635,41 @@
       const statusConf = document.getElementById("painelFiltroConf").value;
 
       const filtrados = registros.filter((r) => {
-        const bateBusca =
-          !termo ||
-          (r.carga && String(r.carga).toLowerCase().includes(termo)) ||
-          (r.placa && String(r.placa).toLowerCase().includes(termo)) ||
-          (r.doca && String(r.doca).toLowerCase().includes(termo)) ||
-          (r.conferente && String(r.conferente).toLowerCase().includes(termo));
-        const bateConfNome = confSel === "todos" || r.conferente === confSel;
-        const bateConfStatus = statusConf === "todos" || r.conferido === statusConf;
-        return bateBusca && bateConfNome && bateConfStatus;
+        const bateBusca = !termo || [r.carga, r.placa, r.doca, r.conferente].some((v) => String(v || "").toLowerCase().includes(termo));
+        return bateBusca && (confSel === "todos" || r.conferente === confSel) && (statusConf === "todos" || r.conferido === statusConf);
       });
 
       const grid = document.getElementById("gridPainelCargas");
-      if (filtrados.length === 0) {
+      if (!filtrados.length) {
         grid.innerHTML = `<div class="md:col-span-2 lg:col-span-3 text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">Nenhuma carga encontrada. Importe uma planilha ou clique em Nova Carga.</div>`;
         return;
       }
 
-      grid.innerHTML = filtrados
-        .map((r) => {
-          const ocorrencias = [
-            r.avaria ? "Avaria" : "",
-            r.falta ? "Falta" : "",
-            r.produtoTrocado ? "Trocado" : ""
-          ].filter(Boolean);
-
-          return `
-            <div class="bg-slate-900 border ${ocorrencias.length ? "border-rose-500/50" : "border-slate-800"} rounded-xl p-4 flex flex-col justify-between gap-3">
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-md font-mono font-bold text-sm">
-                    Carga ${r.carga || "S/N"}
-                  </span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
-                    ${r.status || "Aguardando Doca"}
-                  </span>
-                </div>
-
-                <div class="text-xs text-slate-300 space-y-0.5">
-                  <div><span class="text-slate-400">Placa:</span> <strong class="font-mono text-white">${r.placa}</strong> ${r.doca ? `• <span class="text-cyan-300">${r.doca}</span>` : ""}</div>
-                  <div><span class="text-slate-400">Conferente:</span> <strong class="text-white">${r.conferente}</strong></div>
-                </div>
-
-                <div class="flex flex-wrap gap-1.5 pt-1">
-                  ${
-                    r.conferido === "Sim"
-                      ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Conferido</span>`
-                      : `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">⏳ Pendente</span>`
-                  }
-                  ${
-                    r.temGelado === "Sim"
-                      ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">❄ ${r.qtdGelado} vol.</span>`
-                      : ""
-                  }
-                  ${
-                    ocorrencias.length
-                      ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">⚠ ${ocorrencias.join(", ")}</span>`
-                      : ""
-                  }
-                </div>
+      grid.innerHTML = filtrados.map((r) => {
+        const ocorrencias = [r.avaria ? "Avaria" : "", r.falta ? "Falta" : "", r.produtoTrocado ? "Trocado" : ""].filter(Boolean);
+        return `
+          <div class="bg-slate-900 border ${ocorrencias.length ? "border-rose-500/50" : "border-slate-800"} rounded-xl p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-md font-mono font-bold text-sm">Carga ${r.carga || "S/N"}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">${r.status || "Aguardando Doca"}</span>
               </div>
-
-              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
-                <button type="button" onclick="responderCarga('${r.id}')"
-                        class="py-1.5 rounded-lg text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 cursor-pointer transition">
-                  Conferir
-                </button>
-                <button type="button" onclick="irParaFila('${(r.carga || r.placa || "").replace(/'/g, "\\'")}')"
-                        class="py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer transition">
-                  Ver na Fila
-                </button>
+              <div class="text-xs text-slate-300 space-y-0.5">
+                <div><span class="text-slate-400">Placa:</span> <strong class="font-mono text-white">${r.placa}</strong> ${r.doca ? `• <span class="text-cyan-300">${r.doca}</span>` : ""}</div>
+                <div><span class="text-slate-400">Conferente:</span> <strong class="text-white">${r.conferente}</strong></div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${r.conferido === "Sim" ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Conferido</span>` : `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">⏳ Pendente</span>`}
+                ${r.temGelado === "Sim" ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">❄ ${r.qtdGelado} vol.</span>` : ""}
+                ${ocorrencias.length ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">⚠ ${ocorrencias.join(", ")}</span>` : ""}
               </div>
             </div>
-          `;
-        })
-        .join("");
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+              <button type="button" onclick="responderCarga('${r.id}')" class="py-1.5 rounded-lg text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 cursor-pointer transition">Conferir</button>
+              <button type="button" onclick="irParaFila('${(r.carga || r.placa || "").replace(/'/g, "\\'")}')" class="py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer transition">Ver na Fila</button>
+            </div>
+          </div>`;
+      }).join("");
     }
 
     function renderizar() {
@@ -836,143 +678,64 @@
 
       const ativos = registros.filter((r) => r.status !== "Finalizado");
       document.getElementById("badgeFila").textContent = ativos.length;
-
-      const prontos = ativos.filter((r) => r.conferido === "Sim").length;
-      const gelados = ativos.filter((r) => r.temGelado === "Sim").length;
-      const ocorrencias = ativos.filter((r) => r.avaria || r.falta || r.produtoTrocado).length;
-
-      document.getElementById("statProntos").textContent = prontos;
-      document.getElementById("statGelados").textContent = gelados;
-      document.getElementById("statOcorrencias").textContent = ocorrencias;
+      document.getElementById("statProntos").textContent = ativos.filter((r) => r.conferido === "Sim").length;
+      document.getElementById("statGelados").textContent = ativos.filter((r) => r.temGelado === "Sim").length;
+      document.getElementById("statOcorrencias").textContent = ativos.filter((r) => r.avaria || r.falta || r.produtoTrocado).length;
 
       const busca = document.getElementById("campoBusca").value.trim().toLowerCase();
       const confFiltro = document.getElementById("filtroConferente").value;
       const filtro = document.getElementById("filtroStatus").value;
 
       const filtrados = registros.filter((r) => {
-        const bateBusca =
-          !busca ||
-          (r.carga && String(r.carga).toLowerCase().includes(busca)) ||
-          (r.placa && String(r.placa).toLowerCase().includes(busca)) ||
-          (r.doca && String(r.doca).toLowerCase().includes(busca)) ||
-          (r.conferente && String(r.conferente).toLowerCase().includes(busca));
-
-        const bateConf = confFiltro === "todos" || r.conferente === confFiltro;
-
-        const bateStatus =
-          filtro === "todos"
-            ? true
-            : filtro === "ativos"
-            ? r.status !== "Finalizado"
-            : r.status === filtro;
-
-        return bateBusca && bateConf && bateStatus;
+        const bateBusca = !busca || [r.carga, r.placa, r.doca, r.conferente].some((v) => String(v || "").toLowerCase().includes(busca));
+        const bateStatus = filtro === "todos" ? true : filtro === "ativos" ? r.status !== "Finalizado" : r.status === filtro;
+        return bateBusca && (confFiltro === "todos" || r.conferente === confFiltro) && bateStatus;
       });
 
       const container = document.getElementById("listaFila");
-      if (filtrados.length === 0) {
+      if (!filtrados.length) {
         container.innerHTML = `<div class="md:col-span-2 text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">Nenhum carro na fila.</div>`;
         return;
       }
 
-      container.innerHTML = filtrados
-        .map((r) => {
-          const temProblema = r.avaria || r.falta || r.produtoTrocado;
-          const bordaCard =
-            r.status === "Finalizado"
-              ? "border-slate-800 opacity-70"
-              : temProblema
-              ? "border-rose-500/60"
-              : r.conferido === "Sim"
-              ? "border-emerald-500/50"
-              : "border-amber-500/50";
+      container.innerHTML = filtrados.map((r) => {
+        const temProblema = r.avaria || r.falta || r.produtoTrocado;
+        const bordaCard = r.status === "Finalizado" ? "border-slate-800 opacity-70" : temProblema ? "border-rose-500/60" : r.conferido === "Sim" ? "border-emerald-500/50" : "border-amber-500/50";
+        const tagsProblema = [
+          r.avaria ? `<span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-md text-[11px] font-bold">⚠ Avaria</span>` : "",
+          r.falta ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-md text-[11px] font-bold">⚠ Falta</span>` : "",
+          r.produtoTrocado ? `<span class="bg-orange-500/20 text-orange-300 border border-orange-500/40 px-2 py-0.5 rounded-md text-[11px] font-bold">⚠ Produto trocado</span>` : ""
+        ].filter(Boolean).join("");
 
-          const tagsProblema = [
-            r.avaria ? `<span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-md text-[11px] font-bold">⚠ Avaria</span>` : "",
-            r.falta ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-md text-[11px] font-bold">⚠ Falta</span>` : "",
-            r.produtoTrocado ? `<span class="bg-orange-500/20 text-orange-300 border border-orange-500/40 px-2 py-0.5 rounded-md text-[11px] font-bold">⚠ Produto trocado</span>` : ""
-          ]
-            .filter(Boolean)
-            .join("");
-
-          return `
-            <div class="bg-slate-900 border ${bordaCard} rounded-2xl p-4 space-y-3 shadow-lg">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-lg font-mono font-bold text-sm">
-                      Carga ${r.carga || "S/N"}
-                    </span>
-                    <span class="bg-slate-950 text-white border border-slate-700 px-3 py-0.5 rounded-lg font-mono font-bold text-sm">
-                      ${r.placa}
-                    </span>
-                    ${r.doca ? `<span class="text-xs font-semibold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-lg">${r.doca}</span>` : ""}
-                  </div>
-                  <p class="text-[11px] text-slate-400 mt-1.5">
-                    Conferente: <strong class="text-amber-300">${r.conferente}</strong> • ${r.horaEnvio || ""}
-                  </p>
+        return `
+          <div class="bg-slate-900 border ${bordaCard} rounded-2xl p-4 space-y-3 shadow-lg">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-lg font-mono font-bold text-sm">Carga ${r.carga || "S/N"}</span>
+                  <span class="bg-slate-950 text-white border border-slate-700 px-3 py-0.5 rounded-lg font-mono font-bold text-sm">${r.placa}</span>
+                  ${r.doca ? `<span class="text-xs font-semibold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-lg">${r.doca}</span>` : ""}
                 </div>
-
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="responderCarga('${r.id}')" title="Conferir / Editar"
-                          class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition">
-                    Conferir
-                  </button>
-                  <button type="button" onclick="excluirRegistro('${r.id}')" title="Remover"
-                          class="text-slate-500 hover:text-rose-400 p-1 cursor-pointer">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                  </button>
-                </div>
+                <p class="text-[11px] text-slate-400 mt-1.5">Conferente: <strong class="text-amber-300">${r.conferente}</strong> • ${r.horaEnvio || ""}</p>
               </div>
-
-              <div class="flex items-center gap-2 flex-wrap">
-                ${
-                  r.conferido === "Sim"
-                    ? `<span class="bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-lg text-xs font-bold">✓ Conferido</span>`
-                    : `<span class="bg-amber-500/15 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg text-xs font-bold">⏳ Não conferido</span>`
-                }
-
-                ${
-                  r.temGelado === "Sim"
-                    ? `<span class="bg-cyan-500/20 text-cyan-200 border border-cyan-500/50 px-2.5 py-1 rounded-lg text-xs font-bold">❄ Freezer: ${r.qtdGelado} vol.</span>`
-                    : `<span class="bg-slate-800 text-slate-400 px-2.5 py-1 rounded-lg text-xs font-medium">Sem gelado</span>`
-                }
-              </div>
-
-              ${tagsProblema ? `<div class="flex items-center gap-1.5 flex-wrap">${tagsProblema}</div>` : ""}
-
-              ${r.obs ? `<p class="text-xs text-slate-200 bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2">${r.obs}</p>` : ""}
-
-              <div class="grid grid-cols-3 gap-2 pt-1">
-                <button type="button" onclick="mudarStatus('${r.id}', 'Aguardando Doca')"
-                        class="py-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                          r.status === "Aguardando Doca"
-                            ? "bg-amber-600 border-amber-500 text-white"
-                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
-                        }">
-                  Aguardando
-                </button>
-                <button type="button" onclick="mudarStatus('${r.id}', 'Carregando')"
-                        class="py-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                          r.status === "Carregando"
-                            ? "bg-cyan-600 border-cyan-500 text-white"
-                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
-                        }">
-                  Carregando
-                </button>
-                <button type="button" onclick="mudarStatus('${r.id}', 'Finalizado')"
-                        class="py-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                          r.status === "Finalizado"
-                            ? "bg-emerald-600 border-emerald-500 text-white"
-                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
-                        }">
-                  Finalizado
-                </button>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="responderCarga('${r.id}')" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition">Conferir</button>
+                <button type="button" onclick="excluirRegistro('${r.id}')" class="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
               </div>
             </div>
-          `;
-        })
-        .join("");
+            <div class="flex items-center gap-2 flex-wrap">
+              ${r.conferido === "Sim" ? `<span class="bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-lg text-xs font-bold">✓ Conferido</span>` : `<span class="bg-amber-500/15 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded-lg text-xs font-bold">⏳ Não conferido</span>`}
+              ${r.temGelado === "Sim" ? `<span class="bg-cyan-500/20 text-cyan-200 border border-cyan-500/50 px-2.5 py-1 rounded-lg text-xs font-bold">❄ Freezer: ${r.qtdGelado} vol.</span>` : `<span class="bg-slate-800 text-slate-400 px-2.5 py-1 rounded-lg text-xs font-medium">Sem gelado</span>`}
+            </div>
+            ${tagsProblema ? `<div class="flex items-center gap-1.5 flex-wrap">${tagsProblema}</div>` : ""}
+            ${r.obs ? `<p class="text-xs text-slate-200 bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2">${r.obs}</p>` : ""}
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <button type="button" onclick="mudarStatus('${r.id}', 'Aguardando Doca')" class="py-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${r.status === "Aguardando Doca" ? "bg-amber-600 border-amber-500 text-white" : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"}">Aguardando</button>
+              <button type="button" onclick="mudarStatus('${r.id}', 'Carregando')" class="py-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${r.status === "Carregando" ? "bg-cyan-600 border-cyan-500 text-white" : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"}">Carregando</button>
+              <button type="button" onclick="mudarStatus('${r.id}', 'Finalizado')" class="py-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${r.status === "Finalizado" ? "bg-emerald-600 border-emerald-500 text-white" : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"}">Finalizado</button>
+            </div>
+          </div>`;
+      }).join("");
 
       if (window.lucide) window.lucide.createIcons();
     }
@@ -981,36 +744,24 @@
       document.getElementById("tabPainel").addEventListener("click", () => trocarAba("painel"));
       document.getElementById("tabConferente").addEventListener("click", () => trocarAba("conferente"));
       document.getElementById("tabTransporte").addEventListener("click", () => trocarAba("transporte"));
-      document.getElementById("btnIrNovaCarga").addEventListener("click", () => {
-        limparFormulario();
-        trocarAba("conferente");
-      });
-
+      document.getElementById("btnIrNovaCarga").addEventListener("click", () => { limparFormulario(); trocarAba("conferente"); });
+      document.getElementById("btnLimparCargas").addEventListener("click", limparTudo);
       document.getElementById("btnEnviar").addEventListener("click", enviarParaTransporte);
       document.getElementById("btnLimparForm").addEventListener("click", limparFormulario);
       document.getElementById("btnModeloPlanilha").addEventListener("click", baixarModeloPlanilha);
-
-      document.getElementById("pesquisaCarga").addEventListener("input", renderizarPainelCargas);
-      document.getElementById("painelFiltroConferente").addEventListener("change", renderizarPainelCargas);
-      document.getElementById("painelFiltroConf").addEventListener("change", renderizarPainelCargas);
-
-      document.getElementById("campoBusca").addEventListener("input", renderizar);
-      document.getElementById("filtroConferente").addEventListener("change", renderizar);
-      document.getElementById("filtroStatus").addEventListener("change", renderizar);
-
+      ["pesquisaCarga", "painelFiltroConferente", "painelFiltroConf"].forEach((id) =>
+        document.getElementById(id).addEventListener(id === "pesquisaCarga" ? "input" : "change", renderizarPainelCargas)
+      );
+      ["campoBusca", "filtroConferente", "filtroStatus"].forEach((id) =>
+        document.getElementById(id).addEventListener(id === "campoBusca" ? "input" : "change", renderizar)
+      );
       document.getElementById("inputPlanilha").addEventListener("change", (e) => {
         const file = e.target.files[0];
         if (file) importarPlanilha(file);
         e.target.value = "";
       });
-
-      document.querySelectorAll(".btn-conferido").forEach((btn) => {
-        btn.addEventListener("click", () => atualizarBotoesConferido(btn.dataset.conferido));
-      });
-      document.querySelectorAll(".btn-gelado").forEach((btn) => {
-        btn.addEventListener("click", () => atualizarBotoesGelado(btn.dataset.gelado));
-      });
-
+      document.querySelectorAll(".btn-conferido").forEach((btn) => btn.addEventListener("click", () => atualizarBotoesConferido(btn.dataset.conferido)));
+      document.querySelectorAll(".btn-gelado").forEach((btn) => btn.addEventListener("click", () => atualizarBotoesGelado(btn.dataset.gelado)));
       iniciarSistema();
       if (window.lucide) window.lucide.createIcons();
     });
