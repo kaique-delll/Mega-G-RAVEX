@@ -27,7 +27,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold text-white leading-tight">Conferente ↔ Transporte</h1>
             <span id="badgeFirebase" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
-              Modo Local
+              Conectando...
             </span>
           </div>
           <p class="text-[11px] text-slate-400">Painel de cargas, conferente, gelado/freezer e fila em Realtime Database</p>
@@ -65,9 +65,7 @@
 
   <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-5">
 
-    <div id="avisoConfig" class="hidden bg-slate-900 border border-amber-500/30 text-slate-300 text-xs px-4 py-2.5 rounded-xl">
-      Preencha <code class="bg-slate-800 text-amber-300 px-1 rounded">apiKey</code> e <code class="bg-slate-800 text-amber-300 px-1 rounded">appId</code> em <code class="bg-slate-800 text-amber-300 px-1 rounded">firebaseConfig</code> para ativar o Realtime Database entre celular e PC.
-    </div>
+    <div id="avisoConfig" class="hidden bg-slate-900 border border-rose-500/40 text-rose-200 text-xs px-4 py-2.5 rounded-xl"></div>
 
     <!-- PAINEL DE CARGAS -->
     <section id="telaPainel" class="space-y-4">
@@ -258,6 +256,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js";
     import {
       getDatabase,
       ref,
@@ -269,19 +268,20 @@
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const firebaseConfig = {
-      apiKey: "SUA_API_KEY",
+      apiKey: "AIzaSyBP_PUNEyODs_HRemJ3dK263ZCxVsxkQNI",
       authDomain: "coferente-transporte.firebaseapp.com",
       databaseURL: "https://coferente-transporte-default-rtdb.europe-west1.firebasedatabase.app",
       projectId: "coferente-transporte",
-      storageBucket: "coferente-transporte.appspot.com",
-      messagingSenderId: "SEU_SENDER_ID",
-      appId: "SEU_APP_ID"
+      storageBucket: "coferente-transporte.firebasestorage.app",
+      messagingSenderId: "1084443234391",
+      appId: "1:1084443234391:web:a4d9f22e8a4687f29d5312",
+      measurementId: "G-FZ7LLPJ5WX"
     };
 
     const CAMINHO_RTDB = "fila_conferente_transporte";
     const LOCAL_KEY = "fila_conferente_transporte_rtdb_local_v1";
 
-    let db = null, rtdbAtivo = false, registros = [];
+    let app = null, db = null, analytics = null, rtdbAtivo = false, registros = [];
     let estadoConferido = "Sim", estadoGelado = "Não";
 
     function carregarLocal() {
@@ -293,18 +293,16 @@
 
     function iniciarSistema() {
       const badge = document.getElementById("badgeFirebase");
-      if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "SUA_API_KEY") {
-        document.getElementById("avisoConfig").classList.remove("hidden");
-        badge.textContent = "Salvo no Navegador";
-        registros = carregarLocal();
-        renderizar();
-        return;
-      }
+      const aviso = document.getElementById("avisoConfig");
 
       try {
-        const app = initializeApp(firebaseConfig);
+        app = initializeApp(firebaseConfig);
         db = getDatabase(app);
         rtdbAtivo = true;
+
+        isSupported().then((ok) => {
+          if (ok) analytics = getAnalytics(app);
+        }).catch(() => {});
 
         const filaRef = ref(db, CAMINHO_RTDB);
         onValue(filaRef, (snapshot) => {
@@ -313,15 +311,22 @@
             .map(([id, item]) => ({ id, ...item }))
             .sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0));
 
+          aviso.classList.add("hidden");
           badge.textContent = "RTDB Online";
           badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold";
           renderizar();
         }, (err) => {
           badge.textContent = "Erro RTDB";
           badge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold";
-          mostrarErro("Erro no Realtime Database: " + err.message);
+          aviso.textContent = "Erro ao ler/gravar no Realtime Database (verifique as Regras no console): " + err.message;
+          aviso.classList.remove("hidden");
+          registros = carregarLocal();
+          renderizar();
         });
       } catch (err) {
+        badge.textContent = "Modo Local";
+        aviso.textContent = "Falha ao iniciar Firebase: " + err.message;
+        aviso.classList.remove("hidden");
         registros = carregarLocal();
         renderizar();
       }
@@ -452,20 +457,24 @@
         dataEnvio: new Date().toLocaleDateString("pt-BR")
       };
 
-      if (rtdbAtivo && db) {
-        if (editId) {
-          await update(ref(db, `${CAMINHO_RTDB}/${editId}`), dados);
+      try {
+        if (rtdbAtivo && db) {
+          if (editId) {
+            await update(ref(db, `${CAMINHO_RTDB}/${editId}`), dados);
+          } else {
+            await push(ref(db, CAMINHO_RTDB), { ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
+          }
         } else {
-          await push(ref(db, CAMINHO_RTDB), { ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
+          if (editId) registros = registros.map((r) => (r.id === editId ? { ...r, ...dados } : r));
+          else registros.unshift({ id: Date.now().toString(), ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
+          salvarLocal();
         }
-      } else {
-        if (editId) registros = registros.map((r) => (r.id === editId ? { ...r, ...dados } : r));
-        else registros.unshift({ id: Date.now().toString(), ...dados, status: "Aguardando Doca", criadoEmMs: Date.now() });
-        salvarLocal();
+        mostrarToast("Salvo com sucesso!");
+        limparFormulario();
+        trocarAba("painel");
+      } catch (err) {
+        mostrarErro("Erro ao salvar no Realtime Database: " + err.message);
       }
-      mostrarToast("Salvo com sucesso!");
-      limparFormulario();
-      trocarAba("painel");
     }
 
     function limparTextoColuna(s) {
