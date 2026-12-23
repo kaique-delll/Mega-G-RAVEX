@@ -29,6 +29,29 @@
     </div>
   </div>
 
+  <!-- MODAL SENHA ADMIN -->
+  <div id="modalSenhaAdmin" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4 text-amber-400"></i>
+          Acesso Admin
+        </h3>
+        <button type="button" id="btnFecharSenha" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400">Digite sua senha para gerenciar os nomes dos conferentes.</p>
+      <input id="inputSenhaAdmin" type="password" placeholder="Senha do Admin"
+             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+      <p id="erroSenhaAdmin" class="hidden text-xs text-rose-400 font-semibold">Senha incorreta.</p>
+      <button type="button" id="btnConfirmarSenha"
+              class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm py-2.5 rounded-xl cursor-pointer transition">
+        Entrar
+      </button>
+    </div>
+  </div>
+
   <!-- CABEÇALHO -->
   <header class="bg-slate-900 border-b border-slate-800 px-4 sm:px-6 py-3.5 sticky top-0 z-30 shadow-md">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -43,7 +66,7 @@
               Conectando...
             </span>
           </div>
-          <p class="text-[11px] text-slate-400">Conferente ↔ Transporte (sem fila de carregamento)</p>
+          <p class="text-[11px] text-slate-400">Conferente ↔ Transporte</p>
         </div>
       </div>
 
@@ -71,6 +94,10 @@
             Avisos
             <span id="badgeAvisos" class="ml-1 bg-slate-800 text-emerald-300 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
           </button>
+          <button type="button" id="tabAdmin" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-amber-300 cursor-pointer flex items-center gap-1" title="Área do Administrador">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Admin</span>
+          </button>
         </div>
       </div>
     </div>
@@ -80,7 +107,9 @@
 
     <div id="avisoConfig" class="hidden bg-slate-900 border border-rose-500/40 text-rose-200 text-xs px-4 py-2.5 rounded-xl"></div>
 
-    <!-- PAINEL DE CARGAS -->
+    <!-- =================================================================== -->
+    <!-- PAINEL DE CARGAS                                                    -->
+    <!-- =================================================================== -->
     <section id="telaPainel" class="space-y-4">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
@@ -122,26 +151,23 @@
           </select>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button type="button" id="btnLimparCargas" class="bg-slate-800 hover:bg-rose-950/60 text-rose-300 border border-slate-700 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer transition">
-            Limpar Tudo
-          </button>
-          <button type="button" id="btnIrNovaCarga" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer transition">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>Nova Carga</span>
-          </button>
-        </div>
+        <button type="button" id="btnIrNovaCarga" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nova Carga</span>
+        </button>
       </div>
 
       <div id="gridPainelCargas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
     </section>
 
-    <!-- CONFERENTE -->
+    <!-- =================================================================== -->
+    <!-- CONFERENTE (ELES SÓ CLICAM NO NOME E RESPONDEM)                     -->
+    <!-- =================================================================== -->
     <section id="telaConferente" class="hidden max-w-2xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
       <div class="border-b border-slate-800 pb-3 flex items-center justify-between gap-2">
         <div>
           <h2 id="tituloForm" class="text-lg font-bold text-white">Registrar Conferência</h2>
-          <p class="text-xs text-slate-400">Clique no seu nome e avise o transporte em poucos segundos</p>
+          <p class="text-xs text-slate-400">Clique no seu nome, responda e salve para seguir para a próxima</p>
         </div>
         <button type="button" id="btnLimparForm" class="text-xs text-slate-400 hover:text-white underline cursor-pointer">Limpar</button>
       </div>
@@ -149,16 +175,12 @@
       <div id="erroForm" class="hidden bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs px-3 py-2 rounded-lg font-medium"></div>
 
       <input type="hidden" id="editId">
+      <input type="hidden" id="inputConferente">
 
-      <!-- SELEÇÃO RÁPIDA DE CONFERENTE -->
+      <!-- SELEÇÃO RÁPIDA DE CONFERENTE (SOMENTE LEITURA PARA ELES) -->
       <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs uppercase font-bold text-amber-300">Quem está conferindo? (clique no seu nome)</span>
-          <button type="button" id="btnAddConferente" class="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 cursor-pointer">+ Adicionar nome</button>
-        </div>
+        <span class="block text-xs uppercase font-bold text-amber-300">Quem está conferindo? (clique no seu nome) *</span>
         <div id="listaBotoesConferente" class="flex flex-wrap gap-2"></div>
-        <input id="inputConferente" type="text" placeholder="Ou digite seu nome aqui *"
-               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -225,7 +247,7 @@
           </label>
         </div>
 
-        <!-- FOTO DA NOTA FISCAL (MOSTRA QUANDO FALTA OU AVARIA) -->
+        <!-- FOTO DA NOTA FISCAL -->
         <div id="boxFotoNF" class="hidden bg-rose-950/25 border border-rose-500/40 rounded-xl p-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
@@ -257,7 +279,9 @@
       </button>
     </section>
 
-    <!-- AVISOS DE CONFERÊNCIA (PARA O TRANSPORTE) -->
+    <!-- =================================================================== -->
+    <!-- AVISOS DE CONFERÊNCIA (PARA O TRANSPORTE)                           -->
+    <!-- =================================================================== -->
     <section id="telaAvisos" class="hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="flex items-center gap-2 flex-wrap">
@@ -291,6 +315,45 @@
       <div id="listaAvisos" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
+    <!-- =================================================================== -->
+    <!-- ÁREA ADMIN (EXCLUSIVA PARA VOCÊ)                                    -->
+    <!-- =================================================================== -->
+    <section id="telaAdmin" class="hidden max-w-2xl mx-auto space-y-5">
+      <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
+              Gerenciar Conferentes (Admin)
+            </h2>
+            <p class="text-xs text-slate-400">Os nomes adicionados aqui aparecem como botões fixos para os conferentes clicarem.</p>
+          </div>
+          <button type="button" id="btnSairAdmin" class="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer">Bloquear</button>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="inputNovoConferenteAdmin" type="text" placeholder="Digite o nome do conferente..."
+                 class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+          <button type="button" id="btnSalvarConferenteAdmin"
+                  class="bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm px-4 py-2.5 rounded-xl cursor-pointer transition">
+            Adicionar
+          </button>
+        </div>
+
+        <div id="listaAdminConferentes" class="space-y-2 pt-2"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-rose-500/30 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-rose-300">Limpar cargas do painel</h3>
+          <p class="text-xs text-slate-400">Apaga todas as cargas importadas/salvas para iniciar um novo dia.</p>
+        </div>
+        <button type="button" id="btnLimparCargasAdmin" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer transition">
+          Apagar Todas as Cargas
+        </button>
+      </div>
+    </section>
+
   </main>
 
   <script type="module">
@@ -299,6 +362,9 @@
     import {
       getDatabase, ref, onValue, push, set, update, remove
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    // TROQUE AQUI A SUA SENHA DE ADMIN:
+    const SENHA_ADMIN = "1234";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBP_PUNEyODs_HRemJ3dK263ZCxVsxkQNI",
@@ -313,10 +379,11 @@
 
     const CAMINHO_RTDB = "fila_conferente_transporte";
     const CAMINHO_CONFERENTES = "conferentes_lista";
-    const LOCAL_KEY = "fila_conferente_transporte_v5";
-    const LOCAL_CONF_KEY = "conferentes_salvos_v1";
+    const LOCAL_KEY = "fila_conferente_transporte_v6";
+    const LOCAL_CONF_KEY = "conferentes_salvos_v2";
 
     let app = null, db = null, analytics = null, rtdbAtivo = false;
+    let adminLogado = false;
     let registros = [];
     let listaConferentes = [];
     let estadoConferido = "Sim";
@@ -335,6 +402,7 @@
       const aviso = document.getElementById("avisoConfig");
       listaConferentes = carregarLocal(LOCAL_CONF_KEY, []);
       renderizarBotoesConferente();
+      renderizarListaAdminConferentes();
 
       try {
         app = initializeApp(firebaseConfig);
@@ -363,11 +431,10 @@
 
         onValue(ref(db, CAMINHO_CONFERENTES), (snapshot) => {
           const val = snapshot.val();
-          if (val) {
-            listaConferentes = Object.values(val).filter(Boolean);
-            salvarLocal(LOCAL_CONF_KEY, listaConferentes);
-            renderizarBotoesConferente();
-          }
+          listaConferentes = val ? Object.values(val).filter(Boolean) : [];
+          salvarLocal(LOCAL_CONF_KEY, listaConferentes);
+          renderizarBotoesConferente();
+          renderizarListaAdminConferentes();
         });
       } catch (err) {
         badge.textContent = "Modo Local";
@@ -394,58 +461,115 @@
     }
 
     function trocarAba(aba) {
-      ["telaPainel", "telaConferente", "telaAvisos"].forEach((id) => document.getElementById(id).classList.add("hidden"));
+      if (aba === "admin" && !adminLogado) {
+        document.getElementById("inputSenhaAdmin").value = "";
+        document.getElementById("erroSenhaAdmin").classList.add("hidden");
+        document.getElementById("modalSenhaAdmin").classList.remove("hidden");
+        setTimeout(() => document.getElementById("inputSenhaAdmin").focus(), 50);
+        return;
+      }
+
+      ["telaPainel", "telaConferente", "telaAvisos", "telaAdmin"].forEach((id) => document.getElementById(id).classList.add("hidden"));
       ["tabPainel", "tabConferente", "tabAvisos"].forEach((id) => {
         document.getElementById(id).className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer";
       });
+      document.getElementById("tabAdmin").className = "px-2.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-amber-300 cursor-pointer flex items-center gap-1";
+
       if (aba === "painel") {
         document.getElementById("telaPainel").classList.remove("hidden");
         document.getElementById("tabPainel").className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white cursor-pointer";
       } else if (aba === "conferente") {
         document.getElementById("telaConferente").classList.remove("hidden");
         document.getElementById("tabConferente").className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white cursor-pointer";
-      } else {
+      } else if (aba === "avisos") {
         document.getElementById("telaAvisos").classList.remove("hidden");
         document.getElementById("tabAvisos").className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white cursor-pointer";
+      } else if (aba === "admin") {
+        document.getElementById("telaAdmin").classList.remove("hidden");
+        document.getElementById("tabAdmin").className = "px-2.5 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white cursor-pointer flex items-center gap-1";
       }
       renderizar();
     }
 
-    // BOTÕES RÁPIDOS DE CONFERENTE
+    function validarSenhaAdmin() {
+      const digitada = document.getElementById("inputSenhaAdmin").value;
+      if (digitada === SENHA_ADMIN) {
+        adminLogado = true;
+        document.getElementById("modalSenhaAdmin").classList.add("hidden");
+        trocarAba("admin");
+      } else {
+        document.getElementById("erroSenhaAdmin").classList.remove("hidden");
+      }
+    }
+
+    // GERENCIAMENTO DE CONFERENTES (ADMIN)
     function renderizarBotoesConferente() {
       const box = document.getElementById("listaBotoesConferente");
       const atual = document.getElementById("inputConferente").value.trim().toLowerCase();
       if (!listaConferentes.length) {
-        box.innerHTML = `<span class="text-xs text-slate-500">Nenhum nome salvo ainda. Clique em "+ Adicionar nome".</span>`;
+        box.innerHTML = `<span class="text-xs text-slate-400">Nenhum conferente cadastrado. Peça ao administrador para adicionar na aba Admin.</span>`;
         return;
       }
       box.innerHTML = listaConferentes.map((nome) => {
         const ativo = nome.toLowerCase() === atual;
         const safe = nome.replace(/'/g, "\\'");
         return `<button type="button" onclick="selecionarConferente('${safe}')"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-            ativo ? "bg-amber-600 border-amber-500 text-white" : "bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-500/60"
+          class="px-4 py-2 rounded-xl text-sm font-bold border transition cursor-pointer ${
+            ativo ? "bg-amber-600 border-amber-500 text-white shadow-md shadow-amber-950/50" : "bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-500/60"
           }">${nome}</button>`;
       }).join("");
     }
 
+    function renderizarListaAdminConferentes() {
+      const el = document.getElementById("listaAdminConferentes");
+      if (!listaConferentes.length) {
+        el.innerHTML = `<p class="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-800 rounded-xl">Nenhum conferente cadastrado ainda.</p>`;
+        return;
+      }
+      el.innerHTML = listaConferentes.map((nome, idx) => `
+        <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5">
+          <span class="text-sm font-bold text-white">${nome}</span>
+          <button type="button" onclick="removerConferenteAdmin(${idx})"
+                  class="text-xs font-bold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-950/40 cursor-pointer">
+            Remover
+          </button>
+        </div>`).join("");
+    }
+
     window.selecionarConferente = function (nome) {
       document.getElementById("inputConferente").value = nome;
-      salvarLocal("ultimo_conferente_v1", nome);
+      salvarLocal("ultimo_conferente_v2", nome);
       renderizarBotoesConferente();
     };
 
-    async function adicionarConferente() {
-      const nome = (prompt("Digite o nome do conferente para ficar salvo:") || "").trim();
+    async function adicionarConferenteAdmin() {
+      const input = document.getElementById("inputNovoConferenteAdmin");
+      const nome = input.value.trim();
       if (!nome) return;
-      if (!listaConferentes.some((n) => n.toLowerCase() === nome.toLowerCase())) {
-        listaConferentes.push(nome);
-        listaConferentes.sort((a, b) => a.localeCompare(b, "pt-BR"));
-        salvarLocal(LOCAL_CONF_KEY, listaConferentes);
-        if (rtdbAtivo && db) await set(ref(db, CAMINHO_CONFERENTES), listaConferentes);
+      if (listaConferentes.some((n) => n.toLowerCase() === nome.toLowerCase())) {
+        mostrarToast("Este nome já está na lista.");
+        return;
       }
-      window.selecionarConferente(nome);
+      listaConferentes.push(nome);
+      listaConferentes.sort((a, b) => a.localeCompare(b, "pt-BR"));
+      salvarLocal(LOCAL_CONF_KEY, listaConferentes);
+      if (rtdbAtivo && db) await set(ref(db, CAMINHO_CONFERENTES), listaConferentes);
+      input.value = "";
+      renderizarBotoesConferente();
+      renderizarListaAdminConferentes();
+      mostrarToast(`${nome} adicionado!`);
     }
+
+    window.removerConferenteAdmin = async function (idx) {
+      const nome = listaConferentes[idx];
+      if (!confirm(`Remover "${nome}" da lista de conferentes?`)) return;
+      listaConferentes.splice(idx, 1);
+      salvarLocal(LOCAL_CONF_KEY, listaConferentes);
+      if (rtdbAtivo && db) await set(ref(db, CAMINHO_CONFERENTES), listaConferentes.length ? listaConferentes : null);
+      renderizarBotoesConferente();
+      renderizarListaAdminConferentes();
+      mostrarToast("Conferente removido.");
+    };
 
     function atualizarBotoesConferido(valor) {
       estadoConferido = valor;
@@ -496,8 +620,7 @@
             const canvas = document.createElement("canvas");
             canvas.width = Math.round(img.width * scale);
             canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
             resolve(canvas.toDataURL("image/jpeg", 0.72));
           };
           img.onerror = reject;
@@ -517,7 +640,7 @@
     };
 
     function limparFormulario() {
-      const ultimoConf = carregarLocal("ultimo_conferente_v1", "");
+      const ultimoConf = carregarLocal("ultimo_conferente_v2", "");
       document.getElementById("editId").value = "";
       document.getElementById("inputCarga").value = "";
       document.getElementById("inputNomeRef").value = "";
@@ -539,7 +662,7 @@
     window.responderCarga = function (id) {
       const reg = registros.find((r) => r.id === id);
       if (!reg) return;
-      const ultimoConf = carregarLocal("ultimo_conferente_v1", "");
+      const ultimoConf = carregarLocal("ultimo_conferente_v2", "");
       document.getElementById("editId").value = reg.id;
       document.getElementById("inputCarga").value = reg.carga || "";
       document.getElementById("inputNomeRef").value = reg.nomeRef || "";
@@ -573,11 +696,11 @@
       const produtoTrocado = document.getElementById("chkTrocado").checked;
       const obs = document.getElementById("inputObs").value.trim();
 
+      if (!conferente) return mostrarErro("Clique no seu nome em 'Quem está conferindo?'.");
       if (!carga && !nomeRef && !placa) return mostrarErro("Informe o número da carga, o nome ou a placa.");
-      if (!conferente) return mostrarErro("Clique no seu nome ou digite quem está conferindo.");
       if (estadoGelado === "Sim" && (!qtdGelado || qtdGelado <= 0)) return mostrarErro("Informe a quantidade de gelado.");
 
-      salvarLocal("ultimo_conferente_v1", conferente);
+      salvarLocal("ultimo_conferente_v2", conferente);
 
       const dados = {
         carga: carga || "S/N",
@@ -616,7 +739,6 @@
       }
     }
 
-    // LEITURA MELHORADA DA PLANILHA (CARGA + NOME)
     function limparTextoColuna(s) {
       return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     }
@@ -698,7 +820,6 @@
           const produtoTrocado = parseBoolSim(pegarValorFlex(obj, ["produto trocado", "trocado", "troca"]));
           const obs = pegarValorFlex(obj, ["obs", "observacao", "observacoes", "descricao"]);
 
-          // Se não achou pelo nome da coluna, pega a primeira e segunda coluna preenchidas
           if (!carga && !nomeRef) {
             const preenchidas = raw.map((x) => String(x || "").trim()).filter(Boolean);
             carga = preenchidas[0] || "";
@@ -766,8 +887,8 @@
       else { registros = registros.filter((r) => r.id !== id); salvarLocal(LOCAL_KEY, registros); renderizar(); }
     };
 
-    async function limparTudo() {
-      if (!registros.length || !confirm("Apagar todas as cargas do painel?")) return;
+    async function limparTudoAdmin() {
+      if (!registros.length || !confirm("Apagar TODAS as cargas do painel?")) return;
       if (rtdbAtivo && db) await set(ref(db, CAMINHO_RTDB), null);
       else { registros = []; salvarLocal(LOCAL_KEY, registros); renderizar(); }
       mostrarToast("Painel limpo.");
@@ -815,7 +936,7 @@
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-md font-mono font-bold text-sm">Carga ${r.carga || "S/N"}</span>
-                <button type="button" onclick="excluirRegistro('${r.id}')" class="text-slate-600 hover:text-rose-400 p-1 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                ${adminLogado ? `<button type="button" onclick="excluirRegistro('${r.id}')" class="text-slate-600 hover:text-rose-400 p-1 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ""}
               </div>
               <div class="text-xs text-slate-300 space-y-0.5">
                 ${r.nomeRef ? `<div><span class="text-slate-400">Nome:</span> <strong class="text-white">${r.nomeRef}</strong></div>` : ""}
@@ -892,7 +1013,7 @@
               </div>
               <div class="flex items-center gap-1">
                 <button type="button" onclick="responderCarga('${r.id}')" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer">Editar</button>
-                <button type="button" onclick="excluirRegistro('${r.id}')" class="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                ${adminLogado ? `<button type="button" onclick="excluirRegistro('${r.id}')" class="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ""}
               </div>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -912,13 +1033,22 @@
       document.getElementById("tabPainel").addEventListener("click", () => trocarAba("painel"));
       document.getElementById("tabConferente").addEventListener("click", () => trocarAba("conferente"));
       document.getElementById("tabAvisos").addEventListener("click", () => trocarAba("avisos"));
+      document.getElementById("tabAdmin").addEventListener("click", () => trocarAba("admin"));
+
+      document.getElementById("btnConfirmarSenha").addEventListener("click", validarSenhaAdmin);
+      document.getElementById("inputSenhaAdmin").addEventListener("keydown", (e) => { if (e.key === "Enter") validarSenhaAdmin(); });
+      document.getElementById("btnFecharSenha").addEventListener("click", () => document.getElementById("modalSenhaAdmin").classList.add("hidden"));
+      document.getElementById("btnSairAdmin").addEventListener("click", () => { adminLogado = false; trocarAba("painel"); mostrarToast("Admin bloqueado."); });
+
+      document.getElementById("btnSalvarConferenteAdmin").addEventListener("click", adicionarConferenteAdmin);
+      document.getElementById("inputNovoConferenteAdmin").addEventListener("keydown", (e) => { if (e.key === "Enter") adicionarConferenteAdmin(); });
+      document.getElementById("btnLimparCargasAdmin").addEventListener("click", limparTudoAdmin);
+
       document.getElementById("btnIrNovaCarga").addEventListener("click", () => { limparFormulario(); trocarAba("conferente"); });
-      document.getElementById("btnLimparCargas").addEventListener("click", limparTudo);
       document.getElementById("btnEnviar").addEventListener("click", enviarAviso);
       document.getElementById("btnLimparForm").addEventListener("click", limparFormulario);
       document.getElementById("btnModeloPlanilha").addEventListener("click", baixarModeloPlanilha);
-      document.getElementById("btnAddConferente").addEventListener("click", adicionarConferente);
-      document.getElementById("inputConferente").addEventListener("input", renderizarBotoesConferente);
+
       document.getElementById("btnFecharModal").addEventListener("click", () => document.getElementById("modalFoto").classList.add("hidden"));
       document.getElementById("modalFoto").addEventListener("click", (e) => { if (e.target.id === "modalFoto") document.getElementById("modalFoto").classList.add("hidden"); });
 
