@@ -107,9 +107,7 @@
 
     <div id="avisoConfig" class="hidden bg-slate-900 border border-rose-500/40 text-rose-200 text-xs px-4 py-2.5 rounded-xl"></div>
 
-    <!-- =================================================================== -->
-    <!-- PAINEL DE CARGAS                                                    -->
-    <!-- =================================================================== -->
+    <!-- PAINEL DE CARGAS -->
     <section id="telaPainel" class="space-y-4">
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
@@ -160,9 +158,7 @@
       <div id="gridPainelCargas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- CONFERENTE (ELES SÓ CLICAM NO NOME E RESPONDEM)                     -->
-    <!-- =================================================================== -->
+    <!-- CONFERENTE -->
     <section id="telaConferente" class="hidden max-w-2xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
       <div class="border-b border-slate-800 pb-3 flex items-center justify-between gap-2">
         <div>
@@ -177,7 +173,6 @@
       <input type="hidden" id="editId">
       <input type="hidden" id="inputConferente">
 
-      <!-- SELEÇÃO RÁPIDA DE CONFERENTE (SOMENTE LEITURA PARA ELES) -->
       <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
         <span class="block text-xs uppercase font-bold text-amber-300">Quem está conferindo? (clique no seu nome) *</span>
         <div id="listaBotoesConferente" class="flex flex-wrap gap-2"></div>
@@ -247,7 +242,6 @@
           </label>
         </div>
 
-        <!-- FOTO DA NOTA FISCAL -->
         <div id="boxFotoNF" class="hidden bg-rose-950/25 border border-rose-500/40 rounded-xl p-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
@@ -279,9 +273,7 @@
       </button>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- AVISOS DE CONFERÊNCIA (PARA O TRANSPORTE)                           -->
-    <!-- =================================================================== -->
+    <!-- AVISOS -->
     <section id="telaAvisos" class="hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="flex items-center gap-2 flex-wrap">
@@ -315,9 +307,7 @@
       <div id="listaAvisos" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- ÁREA ADMIN (EXCLUSIVA PARA VOCÊ)                                    -->
-    <!-- =================================================================== -->
+    <!-- ÁREA ADMIN -->
     <section id="telaAdmin" class="hidden max-w-2xl mx-auto space-y-5">
       <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -330,6 +320,8 @@
           </div>
           <button type="button" id="btnSairAdmin" class="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer">Bloquear</button>
         </div>
+
+        <div id="erroAdmin" class="hidden bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs px-3 py-2 rounded-lg font-medium"></div>
 
         <div class="flex gap-2">
           <input id="inputNovoConferenteAdmin" type="text" placeholder="Digite o nome do conferente..."
@@ -363,7 +355,6 @@
       getDatabase, ref, onValue, push, set, update, remove
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    // TROQUE AQUI A SUA SENHA DE ADMIN:
     const SENHA_ADMIN = "1234";
 
     const firebaseConfig = {
@@ -379,12 +370,13 @@
 
     const CAMINHO_RTDB = "fila_conferente_transporte";
     const CAMINHO_CONFERENTES = "conferentes_lista";
-    const LOCAL_KEY = "fila_conferente_transporte_v6";
-    const LOCAL_CONF_KEY = "conferentes_salvos_v2";
+    const LOCAL_KEY = "fila_conferente_transporte_v7";
+    const LOCAL_CONF_KEY = "conferentes_salvos_v3";
 
     let app = null, db = null, analytics = null, rtdbAtivo = false;
     let adminLogado = false;
     let registros = [];
+    // Array de { id, nome }
     let listaConferentes = [];
     let estadoConferido = "Sim";
     let estadoGelado = "Não";
@@ -397,10 +389,32 @@
       try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
     }
 
+    function mostrarErroAdmin(msg) {
+      const el = document.getElementById("erroAdmin");
+      el.textContent = msg || "";
+      el.classList.toggle("hidden", !msg);
+    }
+
+    function normalizarConferentes(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) {
+        return val
+          .map((nome, idx) => (typeof nome === "string" && nome.trim() ? { id: String(idx), nome: nome.trim() } : null))
+          .filter(Boolean);
+      }
+      return Object.entries(val)
+        .map(([id, item]) => {
+          const nome = typeof item === "string" ? item : item?.nome;
+          return nome && String(nome).trim() ? { id, nome: String(nome).trim() } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    }
+
     function iniciarSistema() {
       const badge = document.getElementById("badgeFirebase");
       const aviso = document.getElementById("avisoConfig");
-      listaConferentes = carregarLocal(LOCAL_CONF_KEY, []);
+      listaConferentes = normalizarConferentes(carregarLocal(LOCAL_CONF_KEY, []));
       renderizarBotoesConferente();
       renderizarListaAdminConferentes();
 
@@ -430,11 +444,12 @@
         });
 
         onValue(ref(db, CAMINHO_CONFERENTES), (snapshot) => {
-          const val = snapshot.val();
-          listaConferentes = val ? Object.values(val).filter(Boolean) : [];
+          listaConferentes = normalizarConferentes(snapshot.val());
           salvarLocal(LOCAL_CONF_KEY, listaConferentes);
           renderizarBotoesConferente();
           renderizarListaAdminConferentes();
+        }, (err) => {
+          mostrarErroAdmin("Erro ao ler conferentes no Firebase: " + err.message);
         });
       } catch (err) {
         badge.textContent = "Modo Local";
@@ -487,6 +502,7 @@
       } else if (aba === "admin") {
         document.getElementById("telaAdmin").classList.remove("hidden");
         document.getElementById("tabAdmin").className = "px-2.5 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white cursor-pointer flex items-center gap-1";
+        renderizarListaAdminConferentes();
       }
       renderizar();
     }
@@ -502,7 +518,6 @@
       }
     }
 
-    // GERENCIAMENTO DE CONFERENTES (ADMIN)
     function renderizarBotoesConferente() {
       const box = document.getElementById("listaBotoesConferente");
       const atual = document.getElementById("inputConferente").value.trim().toLowerCase();
@@ -510,13 +525,13 @@
         box.innerHTML = `<span class="text-xs text-slate-400">Nenhum conferente cadastrado. Peça ao administrador para adicionar na aba Admin.</span>`;
         return;
       }
-      box.innerHTML = listaConferentes.map((nome) => {
-        const ativo = nome.toLowerCase() === atual;
-        const safe = nome.replace(/'/g, "\\'");
+      box.innerHTML = listaConferentes.map((c) => {
+        const ativo = c.nome.toLowerCase() === atual;
+        const safe = c.nome.replace(/'/g, "\\'");
         return `<button type="button" onclick="selecionarConferente('${safe}')"
           class="px-4 py-2 rounded-xl text-sm font-bold border transition cursor-pointer ${
             ativo ? "bg-amber-600 border-amber-500 text-white shadow-md shadow-amber-950/50" : "bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-500/60"
-          }">${nome}</button>`;
+          }">${c.nome}</button>`;
       }).join("");
     }
 
@@ -526,10 +541,10 @@
         el.innerHTML = `<p class="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-800 rounded-xl">Nenhum conferente cadastrado ainda.</p>`;
         return;
       }
-      el.innerHTML = listaConferentes.map((nome, idx) => `
+      el.innerHTML = listaConferentes.map((c) => `
         <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5">
-          <span class="text-sm font-bold text-white">${nome}</span>
-          <button type="button" onclick="removerConferenteAdmin(${idx})"
+          <span class="text-sm font-bold text-white">${c.nome}</span>
+          <button type="button" onclick="removerConferenteAdmin('${c.id}')"
                   class="text-xs font-bold text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-rose-950/40 cursor-pointer">
             Remover
           </button>
@@ -538,37 +553,55 @@
 
     window.selecionarConferente = function (nome) {
       document.getElementById("inputConferente").value = nome;
-      salvarLocal("ultimo_conferente_v2", nome);
+      salvarLocal("ultimo_conferente_v3", nome);
       renderizarBotoesConferente();
     };
 
     async function adicionarConferenteAdmin() {
+      mostrarErroAdmin("");
       const input = document.getElementById("inputNovoConferenteAdmin");
       const nome = input.value.trim();
-      if (!nome) return;
-      if (listaConferentes.some((n) => n.toLowerCase() === nome.toLowerCase())) {
-        mostrarToast("Este nome já está na lista.");
-        return;
+      if (!nome) return mostrarErroAdmin("Digite um nome antes de adicionar.");
+
+      if (listaConferentes.some((c) => c.nome.toLowerCase() === nome.toLowerCase())) {
+        return mostrarErroAdmin("Este nome já está na lista.");
       }
-      listaConferentes.push(nome);
-      listaConferentes.sort((a, b) => a.localeCompare(b, "pt-BR"));
-      salvarLocal(LOCAL_CONF_KEY, listaConferentes);
-      if (rtdbAtivo && db) await set(ref(db, CAMINHO_CONFERENTES), listaConferentes);
-      input.value = "";
-      renderizarBotoesConferente();
-      renderizarListaAdminConferentes();
-      mostrarToast(`${nome} adicionado!`);
+
+      try {
+        if (rtdbAtivo && db) {
+          await push(ref(db, CAMINHO_CONFERENTES), { nome });
+        } else {
+          listaConferentes.push({ id: Date.now().toString(), nome });
+          listaConferentes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+          salvarLocal(LOCAL_CONF_KEY, listaConferentes);
+          renderizarBotoesConferente();
+          renderizarListaAdminConferentes();
+        }
+        input.value = "";
+        mostrarToast(`${nome} adicionado!`);
+      } catch (err) {
+        mostrarErroAdmin("Falha ao salvar no Firebase (verifique as Regras de conferentes_lista): " + err.message);
+      }
     }
 
-    window.removerConferenteAdmin = async function (idx) {
-      const nome = listaConferentes[idx];
-      if (!confirm(`Remover "${nome}" da lista de conferentes?`)) return;
-      listaConferentes.splice(idx, 1);
-      salvarLocal(LOCAL_CONF_KEY, listaConferentes);
-      if (rtdbAtivo && db) await set(ref(db, CAMINHO_CONFERENTES), listaConferentes.length ? listaConferentes : null);
-      renderizarBotoesConferente();
-      renderizarListaAdminConferentes();
-      mostrarToast("Conferente removido.");
+    window.removerConferenteAdmin = async function (id) {
+      mostrarErroAdmin("");
+      const item = listaConferentes.find((c) => c.id === id);
+      if (!item || !confirm(`Remover "${item.nome}" da lista de conferentes?`)) return;
+
+      try {
+        if (rtdbAtivo && db) {
+          await remove(ref(db, `${CAMINHO_CONFERENTES}/${id}`));
+        } else {
+          listaConferentes = listaConferentes.filter((c) => c.id !== id);
+          salvarLocal(LOCAL_CONF_KEY, listaConferentes);
+          renderizarBotoesConferente();
+          renderizarListaAdminConferentes();
+        }
+        mostrarToast("Conferente removido.");
+      } catch (err) {
+        mostrarErroAdmin("Falha ao remover no Firebase: " + err.message);
+      }
     };
 
     function atualizarBotoesConferido(valor) {
@@ -640,7 +673,7 @@
     };
 
     function limparFormulario() {
-      const ultimoConf = carregarLocal("ultimo_conferente_v2", "");
+      const ultimoConf = carregarLocal("ultimo_conferente_v3", "");
       document.getElementById("editId").value = "";
       document.getElementById("inputCarga").value = "";
       document.getElementById("inputNomeRef").value = "";
@@ -662,7 +695,7 @@
     window.responderCarga = function (id) {
       const reg = registros.find((r) => r.id === id);
       if (!reg) return;
-      const ultimoConf = carregarLocal("ultimo_conferente_v2", "");
+      const ultimoConf = carregarLocal("ultimo_conferente_v3", "");
       document.getElementById("editId").value = reg.id;
       document.getElementById("inputCarga").value = reg.carga || "";
       document.getElementById("inputNomeRef").value = reg.nomeRef || "";
@@ -700,7 +733,7 @@
       if (!carga && !nomeRef && !placa) return mostrarErro("Informe o número da carga, o nome ou a placa.");
       if (estadoGelado === "Sim" && (!qtdGelado || qtdGelado <= 0)) return mostrarErro("Informe a quantidade de gelado.");
 
-      salvarLocal("ultimo_conferente_v2", conferente);
+      salvarLocal("ultimo_conferente_v3", conferente);
 
       const dados = {
         carga: carga || "S/N",
